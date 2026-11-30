@@ -3,6 +3,7 @@ import { state } from './state.js';
 import { READONLY } from './config.js';
 import { patchRoot } from './firebase.js';
 import { showToast } from './ui.js';
+import { isDisconnected } from './connection.js';
 import { esc, localDateStr } from './utils.js';
 import { computeReturnPatch } from './away.js';
 
@@ -25,6 +26,15 @@ export function renderPauseBanner() {
   el.classList.toggle('hidden', !txt);
 }
 
+// #429: a member still away when the pause ends is shifted by their own return (the full away time, which already
+// covers any pause inside it), so the resume only shifts the pause time before their away began (union, no double count).
+function shiftFor(m, since, dur, endMs) {
+  if (!m || !m.awaySince || !DATE_RE.test(m.awayUntil || '')) return dur;
+  const awayEnd = parseLocal(m.awayUntil); awayEnd.setDate(awayEnd.getDate() + 1);
+  if (awayEnd.getTime() <= endMs || awayEnd.getTime() <= m.awaySince) return dur; // expired: mergeExpiredAway handles it (#391)
+  return Math.max(0, Math.min(dur, m.awaySince - since));
+}
+
 // Pure: the multi-path update that ends a pause. `endMs` is when the pause ended.
 export function computeResumePatch(pause, tasks, members, endMs, today = localDateStr(new Date(endMs))) {
   const since = pause.since || endMs;
@@ -33,14 +43,17 @@ export function computeResumePatch(pause, tasks, members, endMs, today = localDa
   if (!dur) return patch;
   Object.values(tasks).forEach(t => {
     if (t.freq === 'once' || !t.lastDone || t.lastDone >= since) return;
-    patch['tasks/' + t.id + '/lastDone'] = Math.min(t.lastDone + dur, endMs);
+    const shift = shiftFor(members[t.person], since, dur, endMs);
+    if (shift > 0) patch['tasks/' + t.id + '/lastDone'] = Math.min(t.lastDone + shift, endMs);
   });
   const days = Math.round(dur / DAY);
   const sinceDay = localDateStr(new Date(since));
   Object.values(members).forEach(m => {
     if (!m.lastStreakDate || m.lastStreakDate >= sinceDay) return;
+    const mDays = Math.round(shiftFor(m, since, dur, endMs) / DAY);
+    if (mDays <= 0) return;
     const d = parseLocal(m.lastStreakDate);
-    d.setDate(d.getDate() + days);
+    d.setDate(d.getDate() + mDays);
     const shifted = localDateStr(d);
     patch['members/' + m.name + '/lastStreakDate'] = shifted > today ? today : shifted;
   });
@@ -102,7 +115,7 @@ export async function clearPause(isAdminFn) {
 // Any editing client finishes an expired pause (start of the day after `until`).
 export function checkPauseExpiry(now = Date.now()) {
   const p = state.pause;
-  if (READONLY || !p || !DATE_RE.test(p.until || '') || localDateStr(new Date(now)) <= p.until) return;
+  if (READONLY || isDisconnected() || !p || !DATE_RE.test(p.until || '') || localDateStr(new Date(now)) <= p.until) return;
   const end = parseLocal(p.until); end.setDate(end.getDate() + 1);
   resume(Math.min(end.getTime(), now));
 }
