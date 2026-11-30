@@ -104,6 +104,22 @@ describe('guards (#436)', () => {
     renderNudges('Bo'); expect(document.getElementById('nudges-section').innerHTML).toBe('');
     expect(fb.patchRoot).not.toHaveBeenCalled();
   });
+  it('READONLY never dismisses a real nudge and never fires a notification', async () => {
+    state.nudges.n = { id: 'n', taskId: 't1', taskName: 'Bins', to: 'Bo', by: 'Mum', at: NOW };
+    globalThis.__RO = true;
+    expect(await dismissNudge('n', () => 'Bo')).toBe(false);
+    renderNudges('Bo'); await runNudgeNotify();
+    expect(fb.patchRoot).not.toHaveBeenCalled();
+    expect(state.nudges.n).toBeDefined();
+    expect(N).not.toHaveBeenCalled();
+  });
+  it('no notification while browser permission is not granted', async () => {
+    state.nudges.n = { id: 'n', taskId: 't1', taskName: 'Bins', to: 'Bo', by: 'Mum', at: NOW };
+    N.permission = 'denied';
+    renderNudges('Bo'); await runNudgeNotify();
+    expect(N).not.toHaveBeenCalled();
+    expect(document.getElementById('nudges-section').innerHTML).toContain('please do Bins'); // the in-app banner still shows
+  });
   it('a non-admin is refused', async () => {
     expect(await sendNudge('t1', notAdmin, me)).toBe(false);
     expect(canNudge(task('a'), false)).toBe(false);
