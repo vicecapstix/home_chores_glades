@@ -52,6 +52,7 @@ function scheduleOverdueCheck() {
 
 // Android Chrome/PWAs throw on `new Notification()`; use the service worker there.
 // Resolves true only when a notification was actually shown.
+export const showLocalNotification = (body, tag) => showOverdue(body, tag);
 async function showOverdue(body, tag = 'ff-overdue-' + body) {
   const opts = { body, icon: './icon-192.png', tag };
   try {
