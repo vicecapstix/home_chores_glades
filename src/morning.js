@@ -1,7 +1,6 @@
 // Morning reminder (#437): a device-local time (localStorage ff_morning, off by default). Once per local day at or
 // after it, notifications.js shows one "Good morning Bo - 3 chores today". Nothing is written to Firebase.
 import { READONLY } from './config.js';
-import { dueStatus } from './utils.js';
 
 const KEY = 'ff_morning', SENT = 'ff_morning_sent';
 export const MORNING_WINDOW = 240; // minutes after the set time in which the reminder may still fire
@@ -34,11 +33,6 @@ export function setMorning(text) {
   } catch (e) { return false; }
 }
 
-// The member's own chores that are due today or already overdue.
-export function countDueToday(tasks, me, now = Date.now()) {
-  if (!me) return 0;
-  return Object.values(tasks || {}).filter(t => !t.done && t.person === me && ['overdue', 'soon'].includes(dueStatus(t, now))).length;
-}
 export const morningSentToday = today => { try { return localStorage.getItem(SENT) === today; } catch (e) { return false; } };
 export const markMorningSent = today => { try { localStorage.setItem(SENT, today); } catch (e) { /* storage blocked */ } };
 

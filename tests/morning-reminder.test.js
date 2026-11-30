@@ -6,7 +6,8 @@ vi.mock('../src/config.js', async orig => ({ ...(await orig()), get READONLY() {
 vi.mock('../src/firebase.js', () => ({ patchRoot: vi.fn(), patchTask: vi.fn(), patchPaths: vi.fn(), writeState: vi.fn() }));
 import * as fb from '../src/firebase.js';
 import { runMorningCheck, initNotifications, _resetForTests } from '../src/notifications.js';
-import { getMorning, setMorning, parseTime, countDueToday } from '../src/morning.js';
+import { getMorning, setMorning, parseTime } from '../src/morning.js';
+import { remainingToday } from '../src/appbadge.js';
 
 const DAY = 86400000;
 const at = (h, m = 0, d = 14) => new Date(2026, 9, d, h, m).getTime();
@@ -37,9 +38,12 @@ describe('morning reminder setting (#437)', () => {
     localStorage.setItem('ff_morning', '{nope'); expect(getMorning()).toBeNull();
     expect(parseTime('7:05')).toBe(425);
   });
-  it('counts only the member\'s own due or overdue chores', () => {
-    expect(countDueToday(state.tasks, 'Bo')).toBe(3);
-    expect(countDueToday(state.tasks, '')).toBe(0);
+  it('counts only the member\'s own chores due today or overdue, not ones due tomorrow or done', () => {
+    expect(remainingToday(state.tasks, 'Bo')).toBe(3);
+    expect(remainingToday(state.tasks, '')).toBe(0);
+    state.tasks.e = { id: 'e', name: 'e', freq: 'weekly', done: false, person: 'Bo', lastDone: at(12) - 6 * DAY }; // due tomorrow
+    state.tasks.f = { ...overdue('f'), done: true, lastDone: at(7) };                                              // done today
+    expect(remainingToday(state.tasks, 'Bo')).toBe(3);
   });
 });
 
@@ -57,6 +61,12 @@ describe('morning notification (#437)', () => {
     expect(await runMorningCheck(at(8, 0))).toBe(false);
     expect(N).toHaveBeenCalledTimes(1);
     expect(await runMorningCheck(at(7, 31, 15))).toBe(true); // next day
+  });
+  it('says nothing when the only chores are due tomorrow', async () => {
+    state.tasks = { e: { id: 'e', name: 'e', freq: 'weekly', done: false, person: 'Bo', lastDone: at(12) - 6 * DAY } };
+    setMorning('07:30');
+    expect(await runMorningCheck(at(7, 31))).toBe(false);
+    expect(N).not.toHaveBeenCalled();
   });
   it('skips when nothing is due, and stops after the 4 hour window', async () => {
     setMorning('07:30'); state.tasks = { d: overdue('d', 'Cy') };

@@ -2,7 +2,8 @@ import { state } from './state.js';
 import { READONLY } from './config.js';
 import { dueStatus, localDateStr, dueTimePassedToday } from './utils.js';
 import { inQuietHours, isHeld, setHeld, syncQuietButton } from './quiethours.js';
-import { getMorning, countDueToday, morningSentToday, markMorningSent, syncMorningButton, MORNING_WINDOW } from './morning.js';
+import { remainingToday } from './appbadge.js';
+import { getMorning, morningSentToday, markMorningSent, syncMorningButton, MORNING_WINDOW } from './morning.js';
 
 let _notifiedIds = new Set();
 const _pending = new Map();
@@ -179,7 +180,7 @@ export function runMorningCheck(now = Date.now()) {
   if (READONLY || !cfg || !me || _morningBusy || !notificationsSupported() || Notification.permission !== 'granted') return Promise.resolve(false);
   const d = new Date(now), mins = d.getHours() * 60 + d.getMinutes(), today = localDateStr(d);
   if (mins < cfg.time || mins >= cfg.time + MORNING_WINDOW || morningSentToday(today) || inQuietHours(now)) return Promise.resolve(false);
-  const n = countDueToday(state.tasks, me, now);
+  const n = remainingToday(state.tasks, me, now);
   if (!n) return Promise.resolve(false);
   _morningBusy = true;
   return showOverdue('Good morning ' + me + ' - ' + n + (n === 1 ? ' chore' : ' chores') + ' today', 'ff-morning').then(ok => {
