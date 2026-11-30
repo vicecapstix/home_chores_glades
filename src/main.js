@@ -58,6 +58,7 @@ import {
 
 import { initNotifications, enableNotifications } from './notifications.js';
 import { toggleQuietHours } from './quiethours.js';
+import { chooseMorning } from './morning.js';
 
 // ── Bound session helpers ─────────────────────────────────────────────────────
 const _isAdmin       = () => isAdmin();
@@ -248,6 +249,7 @@ window.toggleNewNote = function() {
 
 // Tasks
 window.enableNotifications = () => enableNotifications();
+window.chooseMorning = () => chooseMorning();
 window.toggleQuietHours = () => toggleQuietHours();
 window.addTask       = ()         => addTask(_isAdmin);
 window.approveCheck  = id         => approveCheck(id, _isAdmin, _currentMember);

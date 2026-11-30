@@ -4,7 +4,7 @@ import { checkTaskResets } from './tasks.js';
 import { checkPauseExpiry } from './pause.js';
 import { checkOffExpiry } from './seasonal.js';
 import { checkAwayExpiry } from './away.js';
-import { runDueTimeCheck } from './notifications.js';
+import { runDueTimeCheck, runMorningCheck } from './notifications.js';
 import { runNudgeNotify } from './nudges.js';
 import { updateTvNight, renderTvTomorrow } from './tv.js';
 
@@ -28,6 +28,7 @@ export function startRollover(render, intervalMs = 60000) {
     checkTaskResets(); // writes via patchRoot unless READONLY
     runDueTimeCheck(); // local due-time reminder (#150); no-op on the TV
     runNudgeNotify(); // a nudge held back by quiet hours goes out when they end (#436)
+    runMorningCheck(); // once-a-day 'N chores today' on this device (#437)
     renderTvTomorrow(); // TV 'Tomorrow' panel appears at 18:00 (#355); no-op off the TV
     updateTvNight(); // TV night mode boundaries (#315); a no-op class toggle off the TV
     const sig = signature();

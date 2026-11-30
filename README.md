@@ -54,6 +54,7 @@ A real-time chore tracker for families — assign tasks, track progress, earn po
 - **Chore streak** — a chore done 3 or more periods in a row shows a "🔁 N in a row" tag on its card and the TV. Worked out from History, nothing extra is stored
 - **Parent cheer** — admins can tap 👏 on a completion in History; that member sees a cheer banner once on their device
 - **Quiet hours** — the 🔕 header button holds chore notifications back between 21:00 and 07:00 (on by default, tap again to turn off); one summary is sent when it ends. Saved on that device only
+- **Morning reminder** — the 🌅 header button (shown once notifications are allowed) sets a time on that device, e.g. 07:30. Once a day from then, if you have chores due today, one notification says "Good morning Bo - 3 chores today". Off by default; quiet hours hold it back; saved on that device only
 - **Copy a chore** — admins can tap Copy in a chore's edit view to add a fresh copy with the same settings (not done, subtasks reset)
 - **Reward note** — a member can add an optional short note (up to 60 characters) to a reward request, shown to the admin
 - **Chore icons** — admins can pick an optional emoji for a chore (fixed list); it shows on cards, the TV and the This week planner, and is kept in templates and chore files
