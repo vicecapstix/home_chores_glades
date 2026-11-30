@@ -47,12 +47,12 @@ export async function setAway(name, until, isAdminFn) {
 }
 
 const _busy = new Set();
-async function endAway(name, endMs) {
+async function endAway(name, endMs, overlapMs = 0) {
   const m = state.members[name];
   if (!m || _busy.has(name)) return false;
   _busy.add(name);
   try {
-    await patchPaths(computeReturnPatch(m, state.tasks, endMs));
+    await patchPaths(computeReturnPatch(m, state.tasks, endMs, undefined, overlapMs));
     delete m.awayUntil; delete m.awaySince;
     return true;
   } catch (err) { showToast('Save failed: ' + (err.code || err.message)); return false; }
@@ -61,7 +61,10 @@ async function endAway(name, endMs) {
 
 export async function clearAway(name, isAdminFn) {
   if (READONLY || !isAdminFn() || !state.members[name] || !state.members[name].awayUntil) return false;
-  const ok = await endAway(name, Date.now());
+  const now = Date.now(), m = state.members[name], p = state.pause;
+  // Back now during a house pause: the later resume shifts the pause time itself, so take it off here (#429).
+  const overlap = p && p.since ? Math.max(0, now - Math.max(m.awaySince || now, p.since)) : 0;
+  const ok = await endAway(name, now, overlap);
   if (ok) showToast(name + ' is back');
   return ok;
 }
