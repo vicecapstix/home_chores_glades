@@ -124,7 +124,7 @@
         <option value="last">Last week</option>
       </select>
     </div>
-    <div id="history-list"></div>
+    <div id="history-list" onclick="window.cheerClick(event)"></div>
   </div>
 </div>
 
@@ -189,6 +189,10 @@
     </div>
     <label for="goal-target" class="sr-only">Set goal for member</label>
     <select id="goal-target" class="hidden" onchange="window.pickGoalTarget(this.value)"></select>
+    <div id="rewards-note-wrap" class="hidden reward-note-wrap">
+      <label for="reward-note" class="sr-only">Note for your next request (optional)</label>
+      <input type="text" id="reward-note" maxlength="60" placeholder="Note for your next request, e.g. for Saturday (optional)" autocomplete="off" />
+    </div>
     <div id="rewards-list"></div>
     <div id="rewards-pending" aria-live="polite"></div>
     <div id="claims-section" aria-live="polite"></div>
@@ -298,6 +302,7 @@
   <div id="tv-synced" aria-live="off"></div>
   <button class="theme-toggle hidden" id="btn-install" onclick="window.installApp()" title="Install FamilyFlow on this device" aria-label="Install FamilyFlow on this device">Install</button>
   <button class="theme-toggle hidden" id="btn-notify" onclick="window.enableNotifications()" title="Enable overdue reminders" aria-label="Enable overdue reminders">🔔</button>
+  <button class="theme-toggle hidden" id="btn-quiet" onclick="window.toggleQuietHours()" title="Quiet hours" aria-label="Quiet hours">🔕</button>
   <button class="theme-toggle" onclick="window.toggleTheme()" title="Theme: Auto. Tap for Light" aria-label="Theme: Auto. Tap for Light" id="theme-btn">🌓</button>
   <button class="theme-toggle" onclick="window.cycleTextSize()" title="Text size: Normal. Tap for Large" aria-label="Text size: Normal. Tap for Large" id="textsize-btn">A</button>
   <button class="theme-toggle" onclick="window.openLeaderboard()" title="Leaderboard" aria-label="Leaderboard">🏆</button>
@@ -326,12 +331,17 @@
     <span id="my-done-text"></span>
     <button type="button" class="btn-sm" aria-label="Dismiss" onclick="window.hideMyDone()">OK</button>
   </div>
+  <div id="cheer-banner" class="my-done hidden" role="status">
+    <span id="cheer-banner-text"></span>
+    <button type="button" class="btn-sm" aria-label="Dismiss" onclick="window.hideCheer()">OK</button>
+  </div>
   <div id="backup-reminder" class="backup-reminder hidden" role="status">
     <span id="backup-reminder-text"></span>
     <button type="button" class="btn-sm btn-accent" onclick="window.downloadBackup()">Download</button>
     <button type="button" class="btn-sm" aria-label="Dismiss backup reminder for 7 days" onclick="window.dismissBackupReminder()">Later</button>
   </div>
   <div id="double-banner" class="double-banner hidden" role="status"></div>
+  <div id="birthday-banner" class="double-banner birthday-banner hidden" role="status"></div>
   <div id="team-goal" class="goal team-goal hidden" role="progressbar" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-label="Family weekly goal">
     <div id="team-goal-text" class="goal-text"></div>
     <div class="goal-track"><div id="team-goal-fill" class="goal-fill"></div></div>

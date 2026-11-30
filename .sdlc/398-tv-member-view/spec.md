@@ -6,6 +6,8 @@
 - When resolved, the board shows only chores assigned to that member plus 'Anyone' chores (`_visibleTasks`), so header counts, filters and sections all follow. The points strip shows only that member's chip (name, points, streak, away, goal, owed); the champion line is dropped.
 - `cycle=1` and `text=` are independent URL params and keep working.
 
+- Household-level panels stay family-wide on purpose: the weekly Leaderboard panel (`cycle=1`), team goal bar, double-points banner and Rewards panel. The "Today: X of Y" goal bar follows the member (counts only their chores plus 'Anyone').
+
 ## UI states
 - Admin / member app (not readonly): `member` param ignored entirely.
 - Readonly TV/tablet: filtered board + single chip. Unknown name: unchanged full board.

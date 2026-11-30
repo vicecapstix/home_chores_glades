@@ -105,4 +105,13 @@ describe('render on the readonly tablet (#398)', () => {
     const { visibleTasks } = await import('../src/render.js');
     expect(visibleTasks().length).toBe(2);
   });
+  it('the daily goal bar counts only that member\'s chores (and Anyone chores)', async () => {
+    const { state, tv } = await setup('Bo');
+    document.body.innerHTML += '<div id="goal"><span id="goal-text"></span><span id="goal-fill"></span></div>';
+    const { renderGoal } = await import('../src/goal.js');
+    renderGoal(tv.tvMemberTasks(Object.values(state.tasks), tv.tvMember()));
+    expect(document.getElementById('goal-text').textContent).toBe('Today: 0 of 2 chores done');
+    const fs = await import('node:fs');
+    expect(fs.readFileSync('src/render.js', 'utf8')).toMatch(/renderGoal\(tvMemberTasks\(/);
+  });
 });

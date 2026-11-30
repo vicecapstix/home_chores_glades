@@ -1,14 +1,18 @@
+import { streakTag } from './chorestreak.js';
 import { state, getMembers } from './state.js';
 import { PCOLS, BADGES, READONLY } from './config.js';
+import { updateAppBadge } from './appbadge.js';
 import { renderTvStrip, renderTvTomorrow, tvMember, tvMemberTasks } from './tv.js';
 import { renderGoal } from './goal.js';
 import { renderMyDone } from './mydone.js';
+import { renderCheerBanner } from './cheer.js';
 import { renderBackupReminder } from './backupreminder.js';
 import { renderTeamGoal } from './teamgoal.js';
 import { renderDoublePointsBanner, activeMultiplier } from './doublepoints.js';
+import { renderBirthdayBanner } from './birthday.js';
 import { bonusFor } from './bonuschore.js';
 import { owedHTML } from './pocketmoney.js';
-import { awayText, esc, num, jsq, taskPoints, avatarPrefix, validTime, dueStatus, freqLabel, rotationTag, isMine, isSkipped, localDateStr, doneAgoLabel, currentStreak, iconPrefix, minutesLabel, timeOfDayLabel, isOffNow, parseLocalDate, goalHTML, isStaleDoneOnce, viewFromSearch, freezeTag } from './utils.js';
+import { awayText, esc, num, jsq, taskPoints, avatarPrefix, validTime, dueStatus, freqLabel, rotationTag, isMine, isSkipped, localDateStr, doneAgoLabel, currentStreak, iconPrefix, minutesLabel, timeOfDayLabel, isOffNow, parseLocalDate, goalHTML, isStaleDoneOnce, viewFromSearch, freezeTag, lateLabel } from './utils.js';
 import { pColor } from './ui.js';
 import { renderSwaps, canOfferSwap } from './swaps.js';
 import { syncTagHTML } from './pending.js';
@@ -184,11 +188,14 @@ export function render() {
   renderTvStrip();
   renderTvTomorrow();
   renderSwaps(_currentMember());
-  renderGoal(Object.values(state.tasks || {}));
+  renderGoal(tvMemberTasks(Object.values(state.tasks || {}), tvMember())); // one-member view counts only that member's chores (#398)
   renderMyDone(state.tasks, _currentMember(), _isAdmin);
+  renderCheerBanner(state.history, _currentMember());
+  updateAppBadge(state.tasks, _currentMember()); // installed-app icon badge (#399)
   renderBackupReminder(_isAdmin);
   renderTeamGoal();
   renderDoublePointsBanner();
+  renderBirthdayBanner();
   if (!READONLY) {
     document.body.setAttribute('data-role', _isAdmin() ? 'admin' : 'member');
   }
@@ -439,7 +446,7 @@ export function cardHTML(t) {
   const waiting = !t.done && t.checkPending;
   const dueTag = waiting ? '<span class="tag tag-soon">⏳ Waiting for parent check</span>'
                : skipped ? '<span class="tag tag-ok">' + (localDateStr(new Date(t.skippedAt)) === localDateStr(new Date()) ? 'Skipped today' : 'Skipped') + '</span>'
-               : s === 'overdue' ? '<span class="tag tag-overdue">Overdue</span>'
+               : s === 'overdue' ? '<span class="tag tag-overdue">Overdue</span>' + (lateLabel(t) ? '<span class="tag tag-overdue late-label">' + esc(lateLabel(t)) + '</span>' : '')
                : s === 'soon'    ? '<span class="tag tag-soon">Due soon</span>'
                : s === 'ok'      ? '<span class="tag tag-ok">On track</span>'
                : s === 'done' && t.lastDone ? '<span class="tag tag-ok">Done ' + doneAgoLabel(t.lastDone) + '</span>' : '';
@@ -514,7 +521,7 @@ export function cardHTML(t) {
         '<span class="task-name">' + esc(iconPrefix(t)) + esc(t.name) + subsBadge + '</span>' +
         notesLine + sentBack +
       '</div>' +
-      '<div class="task-meta">' + dueTag + diffTag + ptsTag + minTag + freqTag + timeTag + todTag + offTag + rotationTag(t, getMembers()) + syncTagHTML(t.id) + checkTag + catTag + personTag + '</div>' +
+      '<div class="task-meta">' + dueTag + diffTag + ptsTag + minTag + freqTag + streakTag(t) + timeTag + todTag + offTag + rotationTag(t, getMembers()) + syncTagHTML(t.id) + checkTag + catTag + personTag + '</div>' +
       chevronBtn +
       // In select mode a card tap only toggles selection: no per-card action buttons (#167)
       (selectMode ? '' :
