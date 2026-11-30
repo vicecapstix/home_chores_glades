@@ -5,6 +5,7 @@ import { state, getMembers } from './state.js';
 import { READONLY } from './config.js';
 import { patchMember, patchPaths } from './firebase.js';
 import { showToast } from './ui.js';
+import { isDisconnected } from './connection.js';
 import { esc, jsq, localDateStr, awayText } from './utils.js';
 
 const DAY = 86400000;
@@ -67,7 +68,7 @@ export async function clearAway(name, isAdminFn) {
 
 // Any editing client ends an expired away period (start of the day after awayUntil).
 export function checkAwayExpiry(now = Date.now()) {
-  if (READONLY || state.pause) return; // paused: the resume ends expired away periods by the union (#391)
+  if (READONLY || isDisconnected() || state.pause) return; // offline copy can be stale (#428); paused: the resume ends expired away periods by the union (#391)
   const today = localDateStr(new Date(now));
   Object.values(state.members).forEach(m => {
     if (!m || !m.awayUntil || !DATE_RE.test(m.awayUntil) || today <= m.awayUntil) return;
