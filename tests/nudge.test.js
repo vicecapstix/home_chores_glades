@@ -126,3 +126,20 @@ describe('guards (#436)', () => {
     expect(fb.patchRoot).not.toHaveBeenCalled();
   });
 });
+
+describe('eligibility is overdue or due today only (#436)', () => {
+  const tomorrow = () => task('tm', { freq: 'once', dueDate: new Date(NOW + DAY).toISOString().slice(0, 10), lastDone: 0 });
+  const today = () => task('td', { freq: 'once', dueDate: new Date(NOW).toISOString().slice(0, 10), lastDone: 0 });
+  it('gives no bell for a chore due tomorrow and sendNudge refuses it', async () => {
+    state.tasks = { tm: tomorrow() };
+    expect(canNudge(state.tasks.tm, true)).toBe(false);
+    expect(await sendNudge('tm', admin, me)).toBe(false);
+    expect(fb.patchRoot).not.toHaveBeenCalled();
+  });
+  it('allows a chore due today and an overdue one', async () => {
+    state.tasks = { td: today(), t1: task('t1') };
+    expect(canNudge(state.tasks.td, true)).toBe(true);
+    expect(canNudge(state.tasks.t1, true)).toBe(true);
+    expect(await sendNudge('td', admin, me)).toBe(true);
+  });
+});
