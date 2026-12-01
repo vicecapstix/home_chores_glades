@@ -2,6 +2,8 @@ import { state } from './state.js';
 import { READONLY } from './config.js';
 import { dueStatus, localDateStr, dueTimePassedToday } from './utils.js';
 import { inQuietHours, isHeld, setHeld, syncQuietButton } from './quiethours.js';
+import { remainingToday } from './appbadge.js';
+import { getMorning, morningSentToday, markMorningSent, syncMorningButton, MORNING_WINDOW } from './morning.js';
 
 let _notifiedIds = new Set();
 const _pending = new Map();
@@ -12,6 +14,7 @@ export function initNotifications(currentMemberFn) {
   _currentMember = currentMemberFn || (() => '');
   syncNotifyButton();
   syncQuietButton();
+  syncMorningButton();
   if (notificationsSupported() && Notification.permission === 'granted') scheduleOverdueCheck();
 }
 
@@ -39,6 +42,7 @@ export async function enableNotifications() {
   if (perm === 'default') perm = await Notification.requestPermission();
   syncNotifyButton();
   syncQuietButton();
+  syncMorningButton();
   if (perm === 'granted') scheduleOverdueCheck();
   return perm;
 }
@@ -168,4 +172,22 @@ export function runToCheckNotify(count, now = Date.now()) {
   });
 }
 
-export function _resetForTests() { _tcBusy = false; _summaryBusy = false; _duePending.clear(); _notifiedIds = new Set(); _pending.clear(); _started = false; _currentMember = () => ''; }
+// Morning reminder (#437): one local "Good morning Bo - 3 chores today" per day at/after the device's chosen time.
+// Runs on the rollover tick; held (not marked) in quiet hours; nothing due = nothing sent; never on the TV.
+let _morningBusy = false;
+export function runMorningCheck(now = Date.now()) {
+  const cfg = getMorning(), me = _currentMember();
+  if (READONLY || !cfg || !me || _morningBusy || !notificationsSupported() || Notification.permission !== 'granted') return Promise.resolve(false);
+  const d = new Date(now), mins = d.getHours() * 60 + d.getMinutes(), today = localDateStr(d);
+  if (mins < cfg.time || mins >= cfg.time + MORNING_WINDOW || morningSentToday(today) || inQuietHours(now)) return Promise.resolve(false);
+  const n = remainingToday(state.tasks, me, now);
+  if (!n) return Promise.resolve(false);
+  _morningBusy = true;
+  return showOverdue('Good morning ' + me + ' - ' + n + (n === 1 ? ' chore' : ' chores') + ' today', 'ff-morning').then(ok => {
+    _morningBusy = false;
+    if (ok) markMorningSent(today); // only mark once actually shown
+    return ok;
+  });
+}
+
+export function _resetForTests() { _morningBusy = false; _tcBusy = false; _summaryBusy = false; _duePending.clear(); _notifiedIds = new Set(); _pending.clear(); _started = false; _currentMember = () => ''; }
