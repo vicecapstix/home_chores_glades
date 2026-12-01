@@ -7,6 +7,7 @@ vi.mock('../src/firebase.js', () => ({
   patchRoot: vi.fn().mockResolvedValue(undefined),
   spendPoints: vi.fn().mockResolvedValue(true),
   refundPoints: vi.fn().mockResolvedValue(undefined),
+  reserveStock: vi.fn().mockResolvedValue(true), releaseStock: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock('../src/ui.js', () => ({ showToast: vi.fn() }));
 vi.mock('../src/undo.js', () => ({ pushUndo: vi.fn() }));
@@ -150,7 +151,7 @@ describe('admin form', () => {
     expect(document.getElementById('reward-perweek').value).toBe('2');
     document.getElementById('reward-perweek').value = '';
     await R.saveReward(admin);
-    expect(patchRoot.mock.calls[0][0]['rewards/r1']).not.toHaveProperty('perWeek');
+    expect(patchRoot.mock.calls[0][0]['rewards/r1/perWeek']).toBeNull();
   });
   it('non-admin cannot save', async () => {
     fill('Movie', '30', '3');

@@ -6,10 +6,11 @@ vi.mock('../src/firebase.js', () => ({
   patchRoot: vi.fn().mockResolvedValue(undefined),
   spendPoints: vi.fn(async () => spendOk),
   refundPoints: vi.fn().mockResolvedValue(undefined),
+  takePendingRedemption: vi.fn().mockResolvedValue(true), reserveStock: vi.fn().mockResolvedValue(true), releaseStock: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock('../src/ui.js', () => ({ showToast: vi.fn() }));
 vi.mock('../src/undo.js', () => ({ pushUndo: vi.fn() }));
-import { patchRoot, spendPoints, refundPoints } from '../src/firebase.js';
+import { patchRoot, spendPoints, refundPoints, takePendingRedemption } from '../src/firebase.js';
 import { showToast } from '../src/ui.js';
 import { pushUndo } from '../src/undo.js';
 import * as D from '../src/redemptions.js';
@@ -74,7 +75,7 @@ describe('requestReward', () => {
     const id = Object.keys(state.redemptions)[0];
     patchRoot.mockClear();
     await undo();
-    expect(patchRoot).toHaveBeenCalledWith({ ['redemptions/' + id]: null });
+    expect(takePendingRedemption).toHaveBeenCalledWith(id);
     expect(refundPoints).toHaveBeenCalledWith('Alice', 20);
     expect(state.redemptions[id]).toBeUndefined();
   });
@@ -91,8 +92,8 @@ describe('requestReward', () => {
 
 describe('100-entry cap', () => {
   const mk = (n, status) => ({ id: 'x' + n, member: 'Bob', rewardName: 'r', cost: 1, requestedAt: n, status });
-  it('drops the oldest non-pending entries in the same write', async () => {
-    state.redemptions = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`x${i}`, mk(i, i < 2 ? 'approved' : 'pending')]));
+  it('drops the oldest finished entries in the same write', async () => {
+    state.redemptions = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`x${i}`, mk(i, i < 2 ? 'denied' : 'pending')]));
     await D.requestReward('r1', asAlice);
     const fields = patchRoot.mock.calls[0][0];
     expect(fields['redemptions/x0']).toBeNull();
@@ -103,10 +104,10 @@ describe('100-entry cap', () => {
     state.redemptions = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`x${i}`, mk(i, 'pending')]));
     await D.requestReward('r1', asAlice);
     expect(spendPoints).not.toHaveBeenCalled();
-    expect(showToast).toHaveBeenCalledWith('Too many pending requests');
+    expect(showToast).toHaveBeenCalledWith(expect.stringMatching(/unfinished/i));
   });
   it('idsToDrop is empty under the cap', () => {
-    expect(D.idsToDrop({ a: mk(1, 'approved') })).toEqual([]);
+    expect(D.idsToDrop({ a: mk(1, 'denied') })).toEqual([]);
   });
 });
 
