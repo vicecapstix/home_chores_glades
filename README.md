@@ -48,6 +48,7 @@ A real-time chore tracker for families — assign tasks, track progress, earn po
 - **Pocket money** — admins can set a points-to-cash rate; the amount owed shows on member chips and the TV, and admins can mark it paid (undoable). Display only, points never change
 - **TV tomorrow** — from 18:00 the TV shows a Tomorrow panel with the chores due the next day
 - **Chore swaps** — a member can offer one of their pending chores to a sibling, who accepts or declines; offers expire after 24 hours
+- **Parent nudge** — a parent taps 🔔 on a child's overdue chore; the child's device shows "🔔 Mum: please do Bins" (OK dismisses) and, if notifications are allowed and quiet hours are off, one notification. Expires after 24 hours or when the chore is done
 - **Avatars & rename** — admins can give members an emoji avatar or rename them (points and PIN are kept)
 - **Birthday** — admins can set a member's birthday (month and day only, no year) in the Admin Panel; a 🎂 Happy birthday banner shows on that day. Display only
 - **Chore streak** — a chore done 3 or more periods in a row shows a "🔁 N in a row" tag on its card and the TV. Worked out from History, nothing extra is stored
