@@ -15,7 +15,7 @@ const DOM = '<button id="btn-select">Select</button><div id="filters"></div><div
 
 beforeEach(() => {
   vi.useFakeTimers(); vi.setSystemTime(NOW);
-  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  vi.stubGlobal('matchMedia', () => ({ matches: false })); // desktop/TV: a phone-width match would default the filter to 'mine' and hide the Off chore
   initRender(() => true, () => 'Al');
   state.members = { Al: { name: 'Al', role: 'admin' } };
   state.tasks = {
