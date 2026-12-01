@@ -19,6 +19,8 @@ export function trimSnapshot(s) {
     rewards: s.rewards || {},
     pause: s.pause || null,
     doublePoints: s.doublePoints || null,
+    bonusChore: s.bonusChore || null,
+    pocketMoney: s.pocketMoney || null,
     history: (s.history || []).slice(-HISTORY_LIMIT),
     nextId: s.nextId || 1,
     savedAt: Date.now(),

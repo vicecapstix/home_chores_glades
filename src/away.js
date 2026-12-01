@@ -5,6 +5,7 @@ import { state, getMembers } from './state.js';
 import { READONLY } from './config.js';
 import { patchMember, patchPaths } from './firebase.js';
 import { showToast } from './ui.js';
+import { isDisconnected } from './connection.js';
 import { esc, jsq, localDateStr, awayText } from './utils.js';
 
 const DAY = 86400000;
@@ -14,11 +15,12 @@ function parseLocal(s) { const [y, m, d] = s.split('-').map(Number); return new 
 
 // Pure: multi-path update ending a member's away period at `endMs`.
 // Streak date and recurring chores are shifted by the time away, like computeResumePatch (#70).
-export function computeReturnPatch(member, tasks, endMs, today = localDateStr(new Date(endMs))) {
+// `overlapMs` (#391): time already counted by a house pause, taken off so the shift is the union.
+export function computeReturnPatch(member, tasks, endMs, today = localDateStr(new Date(endMs)), overlapMs = 0) {
   const base = 'members/' + member.name + '/';
   const patch = { [base + 'awayUntil']: null, [base + 'awaySince']: null };
   const since = member.awaySince || 0;
-  const dur = since ? Math.max(0, endMs - since) : 0;
+  const dur = since ? Math.max(0, endMs - since - overlapMs) : 0;
   if (!dur) return patch;
   const sinceDay = localDateStr(new Date(since));
   if (member.lastStreakDate && member.lastStreakDate < sinceDay) {
@@ -45,12 +47,12 @@ export async function setAway(name, until, isAdminFn) {
 }
 
 const _busy = new Set();
-async function endAway(name, endMs) {
+async function endAway(name, endMs, overlapMs = 0) {
   const m = state.members[name];
   if (!m || _busy.has(name)) return false;
   _busy.add(name);
   try {
-    await patchPaths(computeReturnPatch(m, state.tasks, endMs));
+    await patchPaths(computeReturnPatch(m, state.tasks, endMs, undefined, overlapMs));
     delete m.awayUntil; delete m.awaySince;
     return true;
   } catch (err) { showToast('Save failed: ' + (err.code || err.message)); return false; }
@@ -59,14 +61,17 @@ async function endAway(name, endMs) {
 
 export async function clearAway(name, isAdminFn) {
   if (READONLY || !isAdminFn() || !state.members[name] || !state.members[name].awayUntil) return false;
-  const ok = await endAway(name, Date.now());
+  const now = Date.now(), m = state.members[name], p = state.pause;
+  // Back now during a house pause: the later resume shifts the pause time itself, so take it off here (#429).
+  const overlap = p && p.since ? Math.max(0, now - Math.max(m.awaySince || now, p.since)) : 0;
+  const ok = await endAway(name, now, overlap);
   if (ok) showToast(name + ' is back');
   return ok;
 }
 
 // Any editing client ends an expired away period (start of the day after awayUntil).
 export function checkAwayExpiry(now = Date.now()) {
-  if (READONLY) return;
+  if (READONLY || isDisconnected() || state.pause) return; // offline copy can be stale (#428); paused: the resume ends expired away periods by the union (#391)
   const today = localDateStr(new Date(now));
   Object.values(state.members).forEach(m => {
     if (!m || !m.awayUntil || !DATE_RE.test(m.awayUntil) || today <= m.awayUntil) return;
