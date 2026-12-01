@@ -1,10 +1,12 @@
 import { state, getMembers } from './state.js';
 import { READONLY, BADGES, CATEGORIES } from './config.js';
-import { patchPaths, takeCheckPending, adjustMemberPoints, appendHistory, removeHistoryEntry, patchTask, patchMember, patchRoot, removeTask, restoreTask, patchSubtask } from './firebase.js';
+import { patchPaths, resetTasks, takeCheckPending, adjustMemberPoints, appendHistory, removeHistoryEntry, patchTask, patchMember, patchRoot, removeTask, restoreTask, patchSubtask } from './firebase.js';
 import { showToast } from './ui.js';
 import { pushUndo } from './undo.js';
 import { dropRetry } from './pending.js';
-import { activeMultiplier } from './doublepoints.js';
+import { isDisconnected } from './connection.js';
+import { activeMultiplier, DOUBLE_MULTS } from './doublepoints.js';
+import { bonusFor, MAX_BONUS } from './bonuschore.js';
 import { esc, jsq, validTime, validInterval, INTERVAL_MIN, INTERVAL_MAX, freqDays, cycleDays, daysSince, dueStatus, taskPoints, getWeekStart, localDateStr, prevScheduledStart, validEveryWeeks, isStaleDoneOnce, initialLastDone, CHORE_ICONS, TIMES_OF_DAY, validTimeOfDay, isOffNow, validDateStr, nextRotationPerson, awayNames, DAY_NAMES, nextStreak, isPausedNow, freezeCount, validPoints, POINTS_MIN, POINTS_MAX, validMinutes, MINUTES_MIN, MINUTES_MAX } from './utils.js';
 
 // Re-export for other modules
@@ -14,7 +16,8 @@ export { dueStatus, taskPoints, freqDays };
 
 export function checkTaskResets() {
   if (state.pause) return; // paused (or expiry resume pending): freeze resets
-  const patch = {};
+  if (isDisconnected()) return; // an offline copy can be a day stale: never write resets from it (#388)
+  const patch = {}, seen = {};
   const now = Date.now();
   Object.values(state.tasks).forEach(t => {
     if (t.freq === 'once' || isOffNow(t, now)) return;
@@ -22,6 +25,7 @@ export function checkTaskResets() {
       ? (prevScheduledStart(t.days, now, t) !== null && prevScheduledStart(t.days, now, t) > (t.lastDone || 0))
       : daysSince(t.lastDone || 0, now) >= cycleDays(t, t.lastDone);
     if (t.done && due) {
+      seen[t.id] = t.lastDone || 0; // the server applies the reset only if it still shows this completion (#388)
       t.done = false;
       t.lastDoneBy = null;
       t.lastDonePoints = null;
@@ -37,9 +41,9 @@ export function checkTaskResets() {
       if (next) { t.person = next; patch['tasks/' + t.id + '/person'] = next; }
     }
   });
-  // One multi-path update touching only the reset leaves (never a full-state set).
+  // Only the reset leaves, one guarded transaction per due chore (never a full-state set).
   if (READONLY || !Object.keys(patch).length) return;
-  patchRoot(patch).catch(err => showToast('Save error: ' + (err.code || err.message)));
+  resetTasks(patch, seen).catch(err => showToast('Save error: ' + (err.code || err.message)));
 }
 
 // ── Weekday chips ─────────────────────────────────────────────────────────────
@@ -179,6 +183,7 @@ export function editTask(id, isAdminFn) {
     '<div class="edit-actions">' +
       '<button class="btn-sm btn-accent" onclick="window.saveTask(\'' + jsq(id) + '\')">Save</button>' +
       '<button class="btn-sm" onclick="window.cancelEdit(\'' + jsq(id) + '\')">Cancel</button>' +
+      '<button class="btn-sm" onclick="window.duplicateTask(\'' + jsq(id) + '\')" title="Add a copy of this chore">Copy</button>' +
     '</div>';
   card.querySelector('.edit-name').focus();
 }
@@ -265,7 +270,9 @@ async function undoCompletionRecords(id, t, c) {
   if (!m || c.prevStreakDate === undefined || c.prevStreakDate === null) return;
   const day = localDateStr(new Date(c.at));
   const otherSameDay = rest.some(h => !h.type && h.person === c.by && localDateStr(new Date(h.completedAt)) === day);
-  if (m.lastStreakDate !== day || otherSameDay || c.prevStreakDate === day) return;
+  // A pause/away resume shifts lastStreakDate forward (#389): later than this day with no later completion is still this tick's streak.
+  const laterDone = rest.some(h => !h.type && h.person === c.by && h.completedAt > c.at);
+  if ((m.lastStreakDate !== day && (m.lastStreakDate < day || laterDone)) || otherSameDay || c.prevStreakDate === day) return;
   try { await patchMember(c.by, { streak: c.prevStreak || 0, lastStreakDate: c.prevStreakDate || null, freezes: c.prevFreezes || 0 }); return c.prevStreak || 0; }
   catch (err) { showToast('Member update failed: ' + (err.code || err.message)); }
 }
@@ -325,7 +332,10 @@ async function submitForCheck(id, t, me, awardee) {
     if (t.checkPending) {
       if (t.checkPending.by !== me) { showToast('Waiting for ' + t.checkPending.by + "'s parent check"); return; }
       await patchTask(id, { checkPending: null }); // cancel own request
-    } else await patchTask(id, { checkPending: { by: awardee, at: Date.now() }, checkNote: null });
+    } else {
+      const at = Date.now(); // bonus and multiplier are fixed at the tick, so a later change can't cost the child points (#387)
+      await patchTask(id, { checkPending: { by: awardee, at, bonus: bonusFor(t, new Date(at)), mult: activeMultiplier(state.doublePoints, new Date(at)) }, checkNote: null });
+    }
   } catch (err) { showToast('Update failed: ' + (err.code || err.message)); }
 }
 
@@ -341,7 +351,7 @@ export async function approveCheck(id, isAdminFn, currentMemberFn) {
     try { p = await takeCheckPending(id); } catch (err) { showToast('Update failed: ' + (err.code || err.message)); return; }
     if (!p) { showToast('Already checked'); return; }
     if (!state.members[p.by]) { showToast(p.by + ' is no longer a member'); await patchTask(id, { checkPending: p }).catch(() => {}); return; }
-    const ok = await applyToggle(id, t, p.by, p.at, isAdminFn, currentMemberFn() || 'admin');
+    const ok = await applyToggle(id, t, p.by, p.at, isAdminFn, currentMemberFn() || 'admin', p);
     if (ok === false) await patchTask(id, { checkPending: p }).catch(() => {}); // completion not saved: keep the child's request
   } finally { checking.delete(id); }
 }
@@ -363,18 +373,31 @@ export async function sendBackCheck(id, reason, isAdminFn) {
 }
 const checking = new Set();
 
-async function applyToggle(id, t, awardee, nowTs, isAdminFn, checkedBy) {
+// Bonus and multiplier for a tick: a parent-check request carries the ones in force when the child
+// ticked (#387); older requests without them use today's settings as at the tick time.
+export function tickExtras(t, ts, p) {
+  const b = p && Number(p.bonus), m = p && Number(p.mult);
+  const okB = Number.isInteger(b) && b >= 0 && b <= MAX_BONUS, okM = m === 1 || DOUBLE_MULTS.includes(m);
+  return {
+    bonus: okB ? b : (p && p.bonus != null ? 0 : bonusFor(t, new Date(ts))),
+    mult: okM ? m : (p && p.mult != null ? 1 : activeMultiplier(state.doublePoints, new Date(ts))),
+  };
+}
+
+async function applyToggle(id, t, awardee, nowTs, isAdminFn, checkedBy, pending) {
   const done = !t.done;
+  const origLastDone = t.lastDone; // t may be updated in place by the write below
   // Double-points day (#225), judged at the tick time (for a parent check, when the child ticked);
   // stored as lastDonePoints so uncheck reverses exactly.
-  const earned = taskPoints(t) * activeMultiplier(state.doublePoints, new Date(nowTs));
+  const { bonus, mult } = tickExtras(t, nowTs, pending);
+  const earned = taskPoints(t) * mult + bonus; // bonus chore adds after the multiplier (#360)
   // Points belong to the week of the tick (#272): a parent check approved after the week rolled
   // over must not count in the new week's weekPoints (history already uses the tick time).
   const tickWeek = getWeekStart(new Date(nowTs));
   // Check remembers the previous lastDone (and streak) so uncheck can restore them (#32).
   const taskUpdate = { done, lastDone: done ? nowTs : (typeof t.prevLastDone === 'number' ? t.prevLastDone : t.lastDone) };
-  if (done) { taskUpdate.prevLastDone = t.lastDone || 0; taskUpdate.checkPending = null; taskUpdate.checkNote = null; }
-  else taskUpdate.prevLastDone = null;
+  if (done) { taskUpdate.prevLastDone = t.lastDone || 0; taskUpdate.lastDoneAt = nowTs; taskUpdate.checkPending = null; taskUpdate.checkNote = null; } // lastDoneAt: tick time, never shifted by pause/away (#389)
+  else { taskUpdate.prevLastDone = null; taskUpdate.lastDoneAt = null; }
   if (done && awardee) {
     const am = state.members[awardee];
     if (am) {
@@ -395,13 +418,13 @@ async function applyToggle(id, t, awardee, nowTs, isAdminFn, checkedBy) {
     taskUpdate.lastDoneBadges = null;
   }
   const weekStart = getWeekStart();
-  const completion = { by: t.lastDoneBy, at: t.lastDone, prevStreak: t.prevStreak, prevStreakDate: t.prevStreakDate, prevFreezes: t.prevFreezes, badges: asList(t.lastDoneBadges) };
+  const completion = { by: t.lastDoneBy, at: t.lastDoneAt || t.lastDone, prevStreak: t.prevStreak, prevStreakDate: t.prevStreakDate, prevFreezes: t.prevFreezes, badges: asList(t.lastDoneBadges) };
   // Uncheck: reverse points FIRST, atomically on the live value. A member may
   // not claw back points they already spent; an admin can (balance may go < 0).
   let reversal = null;
   const beforeUncheck = !done && state.members[t.lastDoneBy] ? { ...state.members[t.lastDoneBy] } : null;
   if (!done && t.lastDoneBy && t.lastDonePoints && state.members[t.lastDoneBy]) {
-    const countedWeek = t.lastDoneWeek || (t.lastDone ? getWeekStart(new Date(t.lastDone)) : '');
+    const countedWeek = t.lastDoneWeek || (t.lastDone ? getWeekStart(new Date(t.lastDoneAt || t.lastDone)) : '');
     reversal = { pts: -t.lastDonePoints, count: -1, weekStart, countWeek: countedWeek === weekStart, allowNegative: isAdminFn() };
     try {
       const r = await adjustMemberPoints(t.lastDoneBy, reversal);
@@ -431,10 +454,19 @@ async function applyToggle(id, t, awardee, nowTs, isAdminFn, checkedBy) {
     const { streakDate, newStreak, freezes, currentBadges, newBadgeIds } = completionAward(m, pts, nowTs);
     const memberUpdate = { streak: newStreak, lastStreakDate: streakDate, freezes };
     if (newBadgeIds.length) memberUpdate.badges = [...currentBadges, ...newBadgeIds];
+    // The task is already saved as done: if no points could be given, put it back (#379).
+    const rollBack = async () => {
+      try { await patchTask(id, { done: false, lastDone: origLastDone, prevLastDone: null, lastDoneAt: null, lastDoneBy: null, lastDonePoints: null, lastDoneWeek: null, prevStreak: null, prevStreakDate: null, prevFreezes: null, lastDoneBadges: null }); }
+      catch { /* offline: nothing more to do */ }
+      dropRetry(id);
+      return false;
+    };
     try {
       // Points/count/week via one atomic transaction; streak/badges stay a patch.
-      const r = await adjustMemberPoints(awardee, { pts, count: 1, weekStart, countWeek: tickWeek === weekStart });
-      if (!r.ok) { showToast('Member update failed'); return; }
+      let r;
+      try { r = await adjustMemberPoints(awardee, { pts, count: 1, weekStart, countWeek: tickWeek === weekStart }); }
+      catch (err) { showToast('Member update failed: ' + (err.code || err.message)); return rollBack(); }
+      if (!r.ok) { showToast('Member update failed'); return rollBack(); }
       await patchMember(awardee, memberUpdate);
       newBadgeIds.forEach(bid => {
         const b = BADGES.find(b => b.id === bid);
@@ -461,6 +493,30 @@ export async function deleteTask(id, isAdminFn) {
     pushUndo({ label: t.name, undo: () => restoreTask(id, savedData) });
   } catch (err) {
     showToast('Delete failed: ' + (err.code || err.message));
+  }
+}
+
+// Admin "Copy" (#405): same settings, fresh state. Not done, no history/check links, subtasks reset.
+const COPY_DROP = ['id', 'done', 'lastDone', 'lastDoneBy', 'lastDonePoints', 'lastDoneBadges', 'lastDoneAt', 'lastDoneWeek', 'prevLastDone',
+  'prevStreak', 'prevStreakDate', 'prevFreezes', 'skippedAt', 'checkPending', 'checkNote', 'subtasks', 'order', 'name'];
+export async function duplicateTask(id, isAdminFn) {
+  if (READONLY || !isAdminFn()) return;
+  const t = state.tasks[id];
+  if (!t) return;
+  const nid = 't' + Date.now();
+  const subtasks = {};
+  Object.values(t.subtasks || {}).forEach((s, i) => { const sid = 's' + (Date.now() + i); subtasks[sid] = { id: sid, name: s.name, done: false }; });
+  const copy = { ...Object.fromEntries(Object.entries(t).filter(([k]) => !COPY_DROP.includes(k))),
+    id: nid, name: (t.name + ' (copy)').slice(0, 60), done: false,
+    lastDone: initialLastDone(t.freq === 'interval' ? { freq: t.freq, intervalDays: t.intervalDays } : t.freq), subtasks, order: Date.now() };
+  state.tasks[nid] = copy;
+  state.nextId++;
+  try {
+    await patchPaths({ ['tasks/' + nid]: copy, nextId: state.nextId });
+    pushUndo({ label: copy.name, undo: () => removeTask(nid) });
+  } catch (err) {
+    delete state.tasks[nid]; state.nextId--;
+    showToast('Copy failed: ' + (err.code || err.message));
   }
 }
 

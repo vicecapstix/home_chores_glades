@@ -5,12 +5,13 @@ import { state } from './state.js';
 import { READONLY } from './config.js';
 import { patchPaths } from './firebase.js';
 import { showToast } from './ui.js';
+import { isDisconnected } from './connection.js';
 import { initialLastDone, isOffNow, localDateStr, validDateStr } from './utils.js';
 
 let _busy = false;
 
 export function checkOffExpiry(now = Date.now()) {
-  if (READONLY || _busy || state.pause) return; // paused: wait for the resume (#308)
+  if (READONLY || isDisconnected() || _busy || state.pause) return; // paused: wait for the resume (#308)
   const today = localDateStr(new Date(now));
   const paths = {};
   Object.values(state.tasks || {}).forEach(t => {

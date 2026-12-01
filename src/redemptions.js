@@ -1,11 +1,17 @@
 import { state } from './state.js';
 import { READONLY } from './config.js';
-import { patchRoot, spendPoints, refundPoints, decideRedemption } from './firebase.js';
+import { patchRoot, spendPoints, refundPoints, decideRedemption, takePendingRedemption, reserveStock, releaseStock } from './firebase.js';
 import { showToast } from './ui.js';
 import { pushUndo } from './undo.js';
 import { getWeekStart } from './utils.js';
 
 export const MAX_REDEMPTIONS = 100;
+export const NOTE_MAX = 60;
+
+// Optional short note on a request (#404): trimmed, whitespace collapsed, cut to NOTE_MAX. '' = none.
+export function cleanNote(s) {
+  return typeof s === 'string' ? s.replace(/\s+/g, ' ').trim().slice(0, NOTE_MAX).trim() : '';
+}
 let busy = false;
 let deciding = false;
 
@@ -51,7 +57,7 @@ export function usedThisWeek(redemptions, rewardId, member, now = Date.now()) {
     (r.status === 'pending' || r.status === 'approved') && r.requestedAt >= start && r.requestedAt < end).length;
 }
 
-export async function requestReward(rewardId, currentMemberFn) {
+export async function requestReward(rewardId, currentMemberFn, noteText) {
   if (READONLY || busy) return;
   const me = currentMemberFn();
   const m = me && state.members[me];
@@ -62,6 +68,7 @@ export async function requestReward(rewardId, currentMemberFn) {
   if (reward.perWeek && usedThisWeek(state.redemptions, rewardId, me) >= reward.perWeek) {
     showToast('Limit reached: ' + reward.perWeek + ' per week'); return;
   }
+  if (reward.stock === 0) { showToast('Sold out'); return; }
   const drops = idsToDrop(state.redemptions);
   if (Object.keys(state.redemptions || {}).length - drops.length >= MAX_REDEMPTIONS) {
     showToast('Too many unfinished requests - ask a parent to give or clear some'); return;
@@ -69,16 +76,22 @@ export async function requestReward(rewardId, currentMemberFn) {
   busy = true;
   try {
     let ok;
-    try { ok = await spendPoints(me, reward.cost); }
+    try { ok = await reserveStock(rewardId); }
     catch (err) { showToast('Request failed: ' + (err.code || err.message)); return; }
-    if (!ok) { showToast('Not enough points'); return; }
+    if (!ok) { showToast('Sold out'); return; }
+    const giveBack = () => releaseStock(rewardId).catch(() => {});
+    try { ok = await spendPoints(me, reward.cost); }
+    catch (err) { await giveBack(); showToast('Request failed: ' + (err.code || err.message)); return; }
+    if (!ok) { await giveBack(); showToast('Not enough points'); return; }
     const id = 'rd' + Date.now();
-    const entry = { id, rewardId, rewardName: reward.name, cost: reward.cost, member: me, requestedAt: Date.now(), status: 'pending' };
+    const note = cleanNote(noteText);
+    const entry = { id, rewardId, rewardName: reward.name, cost: reward.cost, member: me, requestedAt: Date.now(), status: 'pending', ...(note ? { note } : {}) };
     const fields = { ['redemptions/' + id]: entry };
     drops.forEach(d => { fields['redemptions/' + d] = null; });
     try { await patchRoot(fields); }
     catch (err) {
       if (state.members[me]) await refundPoints(me, reward.cost).catch(() => {});
+      await giveBack();
       showToast('Request failed: ' + (err.code || err.message));
       return;
     }
@@ -86,13 +99,16 @@ export async function requestReward(rewardId, currentMemberFn) {
     state.redemptions[id] = entry;
     drops.forEach(d => { delete state.redemptions[d]; });
     showToast('Requested ' + reward.name);
+    const box = document.getElementById('reward-note');
+    if (box) box.value = '';
     pushUndo({
       label: reward.name, verb: 'Requested',
       undo: async () => {
         if (state.redemptions?.[id]?.status !== 'pending') throw new Error('Already processed');
-        await patchRoot({ ['redemptions/' + id]: null });
-        if (state.members[me]) await refundPoints(me, reward.cost);
+        if (!(await takePendingRedemption(id))) throw new Error('Already processed');
         delete state.redemptions[id];
+        await releaseStock(rewardId).catch(() => {}); // before the refund, so a failed refund can't strand the copy
+        if (state.members[me]) await refundPoints(me, reward.cost);
       },
     });
   } finally { busy = false; }
@@ -111,6 +127,7 @@ export async function decideRequest(id, status, isAdminFn, currentMemberFn) {
     catch (err) { showToast('Update failed: ' + (err.code || err.message)); return; }
     if (!ok) { showToast('Already decided'); return; }
     r.status = status; r.decidedAt = Date.now(); r.decidedBy = currentMemberFn() || 'admin';
+    if (status === 'denied') await releaseStock(r.rewardId).catch(() => showToast('Could not return the copy to stock — fix the stock by hand'));
     if (status === 'denied' && state.members[r.member]) {
       try { await refundPoints(r.member, r.cost); }
       catch (err) { showToast('Denied, but refund failed for ' + r.member + ' (' + r.cost + ' pts) — add manually'); return; }
