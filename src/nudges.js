@@ -2,7 +2,7 @@ import { state } from './state.js';
 import { READONLY } from './config.js';
 import { patchRoot } from './firebase.js';
 import { showToast } from './ui.js';
-import { esc, jsq, dueStatus } from './utils.js';
+import { esc, jsq, todayProgress } from './utils.js';
 import { inQuietHours } from './quiethours.js';
 import { showLocalNotification, notificationsSupported } from './notifications.js';
 
@@ -24,13 +24,15 @@ const all = () => Object.values(state.nudges || {}).filter(n => n && n.id);
 export const pendingNudgesFor = (member, now = Date.now()) =>
   all().filter(n => n.to === member && !nudgeExpired(n, now)).sort((a, b) => a.at - b.at);
 
-export const canNudge = (t, isAdmin, now = Date.now()) => !READONLY && !!isAdmin && !!t.person && !t.done &&
-  ['overdue', 'soon'].includes(dueStatus(t, now)) && !all().some(n => n.taskId === t.id && !nudgeExpired(n, now));
+// Overdue or due today only (a chore due tomorrow is 'soon' in dueStatus, so reuse todayProgress like #448).
+const nudgeable = (t, now) => !!t && !!t.person && !t.done && todayProgress([t], now).total > 0;
+export const canNudge = (t, isAdmin, now = Date.now()) => !READONLY && !!isAdmin && nudgeable(t, now) &&
+  !all().some(n => n.taskId === t.id && !nudgeExpired(n, now));
 
 export async function sendNudge(taskId, isAdminFn, currentMemberFn) {
   if (READONLY || !isAdminFn()) return false;
   const now = Date.now(), t = state.tasks?.[taskId];
-  if (!t || !t.person || t.done) { showToast('Nothing to nudge'); return false; }
+  if (!nudgeable(t, now)) { showToast('Nothing to nudge'); return false; }
   if (all().some(n => n.taskId === taskId && !nudgeExpired(n, now))) { showToast('Already nudged'); return false; }
   if (busy.has(taskId)) return false;
   const id = 'nd' + now;
