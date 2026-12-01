@@ -42,12 +42,17 @@ export async function adjustBonus(name, amount, reason, isAdminFn, currentMember
     if (!r.ok) { showToast('Points update failed'); return false; }
     const weekMoved = r.weekDelta ?? amount;
     const entry = { type: 'bonus', taskName: 'Bonus: ' + reason, person: name, points: amount, reason, by: currentMemberFn() || '', completedAt: Date.now() };
-    await appendHistory(entry);
+    // The points have moved by now; a failed log line must not look like a failed award
+    // (callers such as claim approval would retry and pay twice).
+    try { await appendHistory(entry); }
+    catch (err) { showToast('Points updated, but the history entry failed: ' + (err.code || err.message)); }
     pushUndo({
       label: (amount > 0 ? '+' : '') + amount + ' ' + name,
       verb: amount > 0 ? 'Awarded' : 'Deducted',
       undo: async () => {
-        await adjustMemberPoints(name, { ...opts, pts: -amount, weekPts: -weekMoved, allowNegative: true });
+        const back = await adjustMemberPoints(name, { ...opts, pts: -amount, weekPts: -weekMoved, allowNegative: true });
+        // Member gone or cached copy showing: the points did not move, so keep the history line and say so (#376).
+        if (!back || !back.ok) throw new Error(back && back.reason === 'missing' ? 'the member no longer exists' : 'not connected - try again');
         await removeHistoryEntry({ type: 'bonus', person: name, completedAt: entry.completedAt });
       },
     });

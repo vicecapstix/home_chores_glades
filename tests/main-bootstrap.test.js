@@ -33,7 +33,7 @@ vi.mock('../src/cache.js', async orig => ({
   setCacheBanner: on => h.calls.push('cacheBanner:' + on),
 }));
 vi.mock('../src/auth.js', async orig => ({ ...(await orig()), handleFirstLoad: () => h.calls.push('handleFirstLoad') }));
-vi.mock('../src/pwa.js', () => ({ registerServiceWorker: () => {} }));
+vi.mock('../src/pwa.js', () => ({ registerServiceWorker: () => Promise.resolve(null), watchForUpdates: () => null, reloadWhenIdle: () => false }));
 vi.mock('../src/connection.js', async orig => ({ ...(await orig()), watchConnection: () => {}, markSynced: () => h.calls.push('markSynced') }));
 
 const flush = () => new Promise(r => setTimeout(r, 0));
@@ -63,6 +63,14 @@ describe('main.js bootstrap (#40)', () => {
     expect([...idx].sort((a, b) => a - b)).toEqual(idx);
     const { state } = await import('../src/state.js');
     expect(Object.keys(state.tasks)).toEqual(['t1']);
+  });
+
+  it('a live snapshot keeps the bonus chore of the day (#360)', async () => {
+    await boot();
+    const bonus = { date: '2026-11-20', taskId: 't1', extra: 5 };
+    h.listeners.state.cb({ val: () => ({ ...live, bonusChore: bonus }) });
+    const { state } = await import('../src/state.js');
+    expect(state.bonusChore).toEqual(bonus);
   });
 
   it('does not attach the /state listener until initAuth has resolved', async () => {

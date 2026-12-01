@@ -1,6 +1,6 @@
 import { state, getMembers, nextColorIdx } from './state.js';
 import { READONLY, PCOLS } from './config.js';
-import { patchMember, patchPaths } from './firebase.js';
+import { patchMember, patchPaths, releaseStock } from './firebase.js';
 import { showToast } from './ui.js';
 import { writeBlocked } from './writegate.js';
 import { getWeekStart, AVATARS } from './utils.js';
@@ -75,6 +75,7 @@ export async function removeMember(name, isAdminFn, currentMemberFn, onSelfRemov
   const paths = { ['members/' + name]: null };
   Object.values(state.tasks).forEach(t => {
     if (t.person === name) { t.person = ''; paths['tasks/' + t.id + '/person'] = ''; }
+    if (t.checkPending && t.checkPending.by === name) { delete t.checkPending; paths['tasks/' + t.id + '/checkPending'] = null; } // a gone member's waiting parent check (#332)
     if (t.rotation) {
       const left = Object.values(t.rotation).filter(n => n !== name);
       if (left.length === Object.values(t.rotation).length) return;
@@ -83,11 +84,17 @@ export async function removeMember(name, isAdminFn, currentMemberFn, onSelfRemov
     }
   });
   // Pending requests held points for a member who is gone: drop them (no refund).
+  const freed = []; // reward ids whose reserved copy goes back on stock (#357)
   Object.entries(state.redemptions || {}).forEach(([id, r]) => {
-    if (r && r.member === name && r.status === 'pending') { delete state.redemptions[id]; paths['redemptions/' + id] = null; }
+    if (r && r.member === name && r.status === 'pending') { delete state.redemptions[id]; paths['redemptions/' + id] = null; freed.push(r.rewardId); }
+  });
+  // Claims are pending by design: drop theirs so a later member with the same name can't be paid for them.
+  Object.entries(state.claims || {}).forEach(([id, c]) => {
+    if (c && c.member === name) { delete state.claims[id]; paths['claims/' + id] = null; }
   });
   try {
     await patchPaths(paths);
+    for (const rid of freed) await releaseStock(rid).catch(() => showToast('Could not return a reserved copy to stock — fix the stock by hand'));
     if (wasSelf && onSelfRemoved) onSelfRemoved();
   } catch (err) {
     showToast('Save failed: ' + (err.code || err.message));
@@ -154,6 +161,9 @@ export function renamePaths(oldName, newName) {
   Object.entries(state.redemptions || {}).forEach(([id, r]) => {
     if (r && r.member === oldName) paths['redemptions/' + id + '/member'] = newName;
     if (r && r.decidedBy === oldName) paths['redemptions/' + id + '/decidedBy'] = newName;
+  });
+  Object.entries(state.claims || {}).forEach(([id, c]) => {
+    if (c && c.member === oldName) paths['claims/' + id + '/member'] = newName;
   });
   return paths;
 }

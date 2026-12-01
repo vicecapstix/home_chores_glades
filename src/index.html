@@ -31,6 +31,7 @@
 
 <!-- OFFLINE BANNER -->
 <div id="pause-banner" class="hidden" role="status"></div>
+<div id="update-banner" class="hidden" role="status">New version available <button type="button" class="btn-sm" onclick="window.refreshApp()">Tap to refresh</button></div>
 <div id="cache-banner" class="hidden" role="status">Showing saved data — changes can’t be saved until it reconnects</div>
 <div id="offline-banner" class="hidden" role="status">Offline — changes will sync when you reconnect</div>
 
@@ -113,7 +114,17 @@
       <button class="lb-close" aria-label="Close" onclick="window.closeModal('history-modal')">×</button>
     </div>
     <div class="lb-tabs" id="history-filters" onclick="window.historyFilterClick(event)"></div>
-    <div id="history-list"></div>
+    <div class="hist-opts">
+      <label for="history-chore">Chore</label>
+      <select id="history-chore" onchange="window.historyOptChange(this)"></select>
+      <label for="history-period">When</label>
+      <select id="history-period" onchange="window.historyOptChange(this)">
+        <option value="all">All</option>
+        <option value="this">This week</option>
+        <option value="last">Last week</option>
+      </select>
+    </div>
+    <div id="history-list" onclick="window.cheerClick(event)"></div>
   </div>
 </div>
 
@@ -128,6 +139,21 @@
   </div>
 </div>
 
+<!-- CHORE SWAP MODAL -->
+<div id="swap-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="swap-title" onclick="window.closeModal('swap-modal')">
+  <div class="lb-card" onclick="event.stopPropagation()">
+    <div class="lb-header">
+      <span class="lb-title" id="swap-title">🔄 Offer swap</span>
+      <button class="lb-close" aria-label="Close" onclick="window.closeModal('swap-modal')">×</button>
+    </div>
+    <p>Offer <strong id="swap-chore"></strong> to:</p>
+    <input type="hidden" id="swap-task-id" />
+    <label for="swap-to" class="sr-only">Sibling to swap with</label>
+    <select id="swap-to"></select>
+    <button class="btn-sm btn-accent" onclick="window.submitSwap()">Send offer</button>
+  </div>
+</div>
+
 <!-- WEEK PLANNER MODAL -->
 <div id="week-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="week-title" onclick="window.closeModal('week-modal')">
   <div class="lb-card week-card" onclick="event.stopPropagation()">
@@ -135,7 +161,22 @@
       <span class="lb-title" id="week-title">🗓 This week</span>
       <button class="lb-close" aria-label="Close" onclick="window.closeModal('week-modal')">×</button>
     </div>
+    <div class="week-ics">
+      <select id="week-ics-who" aria-label="Chores for"></select>
+      <button class="btn-sm" onclick="window.downloadWeekIcs()">Download calendar (.ics)</button>
+    </div>
     <div id="week-list"></div>
+  </div>
+</div>
+
+<!-- TO CHECK MODAL (parent check, admin only) -->
+<div id="tocheck-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="tocheck-title" onclick="window.closeModal('tocheck-modal')">
+  <div class="lb-card week-card" onclick="event.stopPropagation()">
+    <div class="lb-header">
+      <span class="lb-title" id="tocheck-title">✅ To check</span>
+      <button class="lb-close" aria-label="Close" onclick="window.closeModal('tocheck-modal')">×</button>
+    </div>
+    <div id="tocheck-list"></div>
   </div>
 </div>
 
@@ -148,8 +189,20 @@
     </div>
     <label for="goal-target" class="sr-only">Set goal for member</label>
     <select id="goal-target" class="hidden" onchange="window.pickGoalTarget(this.value)"></select>
+    <div id="rewards-note-wrap" class="hidden reward-note-wrap">
+      <label for="reward-note" class="sr-only">Note for your next request (optional)</label>
+      <input type="text" id="reward-note" maxlength="60" placeholder="Note for your next request, e.g. for Saturday (optional)" autocomplete="off" />
+    </div>
     <div id="rewards-list"></div>
     <div id="rewards-pending" aria-live="polite"></div>
+    <div id="claims-section" aria-live="polite"></div>
+    <form id="claim-form" class="claim-form hidden" onsubmit="event.preventDefault();window.submitClaim()">
+      <label for="claim-name" class="sr-only">Extra job you did</label>
+      <input type="text" id="claim-name" placeholder="Extra job I did…" maxlength="60" />
+      <label for="claim-points" class="sr-only">Points you think it deserves (1 to 20)</label>
+      <input type="number" id="claim-points" placeholder="Pts" min="1" max="20" inputmode="numeric" />
+      <button type="submit" class="btn-sm btn-accent">Ask for points</button>
+    </form>
     <form id="rewards-admin" class="rewards-admin hidden" onsubmit="event.preventDefault();window.saveReward()">
       <label for="reward-name" class="sr-only">Reward name</label>
       <input type="text" id="reward-name" placeholder="Reward name…" maxlength="40" />
@@ -159,6 +212,8 @@
       <input type="text" id="reward-icon" placeholder="🎁" maxlength="4" />
       <label for="reward-perweek" class="sr-only">Limit per week (optional, 1 to 14)</label>
       <input type="number" id="reward-perweek" placeholder="Max/wk" min="1" max="14" inputmode="numeric" title="Optional: most times one person can request this per week" />
+      <label for="reward-stock" class="sr-only">Stock (optional, 0 to 99, 0 = sold out, blank for unlimited)</label>
+      <input type="number" id="reward-stock" placeholder="Stock" min="0" max="99" inputmode="numeric" title="Optional: how many can be given. Blank = unlimited" />
       <button type="submit" class="btn-sm btn-accent" id="reward-save">Add reward</button>
       <button type="button" class="btn-sm hidden" id="reward-cancel" onclick="window.cancelRewardEdit()">Cancel</button>
     </form>
@@ -247,10 +302,14 @@
   <div id="tv-synced" aria-live="off"></div>
   <button class="theme-toggle hidden" id="btn-install" onclick="window.installApp()" title="Install FamilyFlow on this device" aria-label="Install FamilyFlow on this device">Install</button>
   <button class="theme-toggle hidden" id="btn-notify" onclick="window.enableNotifications()" title="Enable overdue reminders" aria-label="Enable overdue reminders">🔔</button>
+  <button class="theme-toggle hidden" id="btn-quiet" onclick="window.toggleQuietHours()" title="Quiet hours" aria-label="Quiet hours">🔕</button>
+  <button class="theme-toggle hidden" id="btn-morning" onclick="window.chooseMorning()" title="Morning reminder" aria-label="Morning reminder">🌅</button>
   <button class="theme-toggle" onclick="window.toggleTheme()" title="Theme: Auto. Tap for Light" aria-label="Theme: Auto. Tap for Light" id="theme-btn">🌓</button>
+  <button class="theme-toggle" onclick="window.cycleTextSize()" title="Text size: Normal. Tap for Large" aria-label="Text size: Normal. Tap for Large" id="textsize-btn">A</button>
   <button class="theme-toggle" onclick="window.openLeaderboard()" title="Leaderboard" aria-label="Leaderboard">🏆</button>
   <button class="theme-toggle" onclick="window.openHistory()" title="Activity" aria-label="Activity">🕘</button>
   <button class="theme-toggle" onclick="window.openWeek()" title="Week" aria-label="Week planner">🗓</button>
+  <button class="theme-toggle hidden" id="btn-tocheck" onclick="window.openToCheck()" title="To check" aria-label="To check (0)">✅ <span id="tocheck-count">0</span></button>
   <button class="theme-toggle" onclick="window.openRewards()" title="Rewards" aria-label="Rewards" style="position:relative">🎁<span id="rewards-badge" class="rewards-badge hidden" aria-label="pending requests"></span></button>
   <button class="theme-toggle" onclick="window.openStats()" title="Stats" aria-label="Stats">📊</button>
   <button class="theme-toggle" onclick="window.openTemplates()" title="Templates" aria-label="Templates">📋</button>
@@ -269,13 +328,28 @@
     <div class="goal-track"><div id="goal-fill" class="goal-fill"></div></div>
     <span class="goal-confetti" aria-hidden="true">🎉 ✨ 🎊 ⭐ 🎉</span>
   </div>
+  <div id="my-done" class="my-done hidden" role="status">
+    <span id="my-done-text"></span>
+    <button type="button" class="btn-sm" aria-label="Dismiss" onclick="window.hideMyDone()">OK</button>
+  </div>
+  <div id="cheer-banner" class="my-done hidden" role="status">
+    <span id="cheer-banner-text"></span>
+    <button type="button" class="btn-sm" aria-label="Dismiss" onclick="window.hideCheer()">OK</button>
+  </div>
+  <div id="backup-reminder" class="backup-reminder hidden" role="status">
+    <span id="backup-reminder-text"></span>
+    <button type="button" class="btn-sm btn-accent" onclick="window.downloadBackup()">Download</button>
+    <button type="button" class="btn-sm" aria-label="Dismiss backup reminder for 7 days" onclick="window.dismissBackupReminder()">Later</button>
+  </div>
   <div id="double-banner" class="double-banner hidden" role="status"></div>
+  <div id="birthday-banner" class="double-banner birthday-banner hidden" role="status"></div>
   <div id="team-goal" class="goal team-goal hidden" role="progressbar" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-label="Family weekly goal">
     <div id="team-goal-text" class="goal-text"></div>
     <div class="goal-track"><div id="team-goal-fill" class="goal-fill"></div></div>
     <span class="goal-confetti" aria-hidden="true">🎉 ✨ 🎊 ⭐ 🎉</span>
   </div>
   <div id="tv-strip" aria-label="Weekly points"></div>
+  <div id="tv-tomorrow" aria-label="Tomorrow's chores"></div>
   <div class="progress-bar"><div class="progress-fill" id="prog" style="width:0%"></div></div>
 </header>
 
@@ -312,6 +386,8 @@
     <div id="new-days" class="day-chips hidden" role="group" aria-label="Days of the week">
       <label class="day-chip"><input type="checkbox" value="1" /><span>Mon</span></label><label class="day-chip"><input type="checkbox" value="2" /><span>Tue</span></label><label class="day-chip"><input type="checkbox" value="3" /><span>Wed</span></label><label class="day-chip"><input type="checkbox" value="4" /><span>Thu</span></label><label class="day-chip"><input type="checkbox" value="5" /><span>Fri</span></label><label class="day-chip"><input type="checkbox" value="6" /><span>Sat</span></label><label class="day-chip"><input type="checkbox" value="0" /><span>Sun</span></label>
     </div>
+    <label for="new-everyweeks" class="sr-only">Repeat every N weeks</label>
+    <select id="new-everyweeks" class="hidden"><option value="1" selected>Every week</option><option value="2">Every 2 weeks</option><option value="3">Every 3 weeks</option><option value="4">Every 4 weeks</option></select>
     <label for="new-duetime" class="sr-only">Due time (optional)</label>
     <input type="time" id="new-duetime" title="Due by (optional)" style="height:40px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:0.9rem;padding:0 10px;font-family:inherit;" />
     <input type="date" id="new-duedate" style="display:none;height:40px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:0.9rem;padding:0 10px;font-family:inherit;" />
@@ -320,6 +396,21 @@
       <option value="easy" selected>Easy</option>
       <option value="medium">Medium</option>
       <option value="hard">Hard</option>
+    </select>
+    <label for="new-points" class="sr-only">Points (optional, 1 to 50)</label>
+    <input type="number" id="new-points" min="1" max="50" step="1" inputmode="numeric" placeholder="Pts" title="Points override (blank = automatic)" style="width:70px;height:40px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:0.9rem;padding:0 10px;font-family:inherit;" />
+    <label for="new-minutes" class="sr-only">About how many minutes (optional, 1 to 180)</label>
+    <input type="number" id="new-minutes" min="1" max="180" step="1" inputmode="numeric" placeholder="Min" title="About N minutes (blank = none)" style="width:70px;height:40px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:0.9rem;padding:0 10px;font-family:inherit;" />
+    <label for="new-icon" class="sr-only">Icon</label>
+    <select id="new-icon">
+      <option value="">No icon</option>
+      <option>🧺</option><option>🍽️</option><option>🗑️</option><option>🛏️</option><option>🐶</option><option>🌱</option>
+      <option>🧹</option><option>🚗</option><option>🛁</option><option>🍳</option><option>📚</option><option>🪴</option>
+    </select>
+    <label for="new-timeofday" class="sr-only">Time of day</label>
+    <select id="new-timeofday">
+      <option value="">Any time of day</option>
+      <option value="morning">Morning</option><option value="afternoon">After school</option><option value="evening">Evening</option>
     </select>
     <label for="new-cat" class="sr-only">Category</label>
     <select id="new-cat">
@@ -342,7 +433,13 @@
     <textarea id="new-notes" class="note-input" placeholder="Add a note..." maxlength="300" style="display:none"></textarea>
   </div>
 
+  <div class="chore-search" id="chore-search">
+    <label for="chore-search-input" class="sr-only">Search chores</label>
+    <input id="chore-search-input" type="text" class="chore-search-input" placeholder="Search chores…" autocomplete="off" maxlength="60" oninput="window.setSearch(this.value)" onkeydown="if(event.key==='Escape')window.clearSearch()" />
+    <button type="button" id="chore-search-clear" class="chore-search-clear hidden" aria-label="Clear search" onclick="window.clearSearch()">×</button>
+  </div>
   <div class="filters" id="filters"></div>
+  <div id="swaps-section" aria-live="polite"></div>
   <div id="task-list"></div>
 </main>
 
@@ -371,7 +468,12 @@
     <button class="btn-lg" style="width:100%;margin-top:0.5rem;" onclick="window.pickRestoreFile()" title="Replace chores, points and history from a backup file. A safety backup is downloaded first.">Restore backup…</button>
     <label for="restore-file" class="sr-only">Backup file (.json)</label>
     <input type="file" id="restore-file" class="sr-only" tabindex="-1" accept=".json,application/json" onchange="window.onRestoreFile(this)" />
+    <button class="btn-lg" style="width:100%;margin-top:0.5rem;" onclick="window.downloadChores()" title="Saves only the chore list (names, how often, notes, sub-tasks) as a file. No people, points or history.">Download chores</button>
+    <button class="btn-lg" style="width:100%;margin-top:0.5rem;" onclick="window.pickChoresFile()" title="Add chores from a chore-list file. Existing chores are never changed.">Upload chores…</button>
+    <label for="chores-file" class="sr-only">Chore list file (.json)</label>
+    <input type="file" id="chores-file" class="sr-only" tabindex="-1" accept=".json,application/json" onchange="window.onChoresFile(this)" />
     <button class="btn-lg" style="width:100%;margin-top:0.5rem;" onclick="window.closeAdminPanel();window.openFairness()" title="Who did how much over the last 4 weeks">Fairness report</button>
+    <button class="btn-lg" style="width:100%;margin-top:0.5rem;" onclick="window.closeAdminPanel();window.openDataSize()" title="How big the family data is, and a rough monthly download estimate">Data size</button>
     <button class="btn-lg" style="width:100%;margin-top:0.5rem;" onclick="window.printChart()" title="Opens a printable Mon–Sun chart of the week's chores">Print chart</button>
     <button id="admin-parent-in" class="btn-lg" style="width:100%;margin-top:0.5rem;" onclick="window.openParentSignIn()">Parent sign in</button>
     <button id="admin-parent-out" class="btn-lg hidden" style="width:100%;margin-top:0.5rem;" onclick="window.parentSignOut()">Parent sign out</button>
@@ -391,6 +493,17 @@
   </div>
 </div>
 
+<!-- DATA SIZE (admin) -->
+<div id="datasize-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="datasize-title" onclick="window.closeModal('datasize-modal')">
+  <div class="lb-card prog-card" onclick="event.stopPropagation()">
+    <div class="lb-header">
+      <span class="lb-title" id="datasize-title">📦 Data size</span>
+      <button class="lb-close" aria-label="Close" onclick="window.closeModal('datasize-modal')">×</button>
+    </div>
+    <div id="datasize-list"></div>
+  </div>
+</div>
+
 <!-- RESTORE BACKUP -->
 <div id="restore-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="restore-title" onclick="window.cancelRestore()">
   <div class="lb-card" onclick="event.stopPropagation()" style="max-width:360px;">
@@ -403,6 +516,20 @@
     <label for="restore-confirm">Type RESTORE to confirm</label>
     <input type="text" id="restore-confirm" autocomplete="off" oninput="window.onRestoreInput(this.value)" />
     <button id="restore-go" class="btn-lg" style="width:100%;margin-top:0.5rem;" disabled onclick="window.confirmRestore()">Restore</button>
+  </div>
+</div>
+
+<!-- UPLOAD CHORES -->
+<div id="chores-upload-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="chores-upload-title" onclick="window.cancelChoreUpload()">
+  <div class="lb-card" onclick="event.stopPropagation()" style="max-width:360px;">
+    <div class="lb-header">
+      <span class="lb-title" id="chores-upload-title">Upload chores</span>
+      <button class="lb-close" aria-label="Close" onclick="window.cancelChoreUpload()">×</button>
+    </div>
+    <div id="chores-upload-summary"></div>
+    <p>New chores are added for Anyone. Nothing existing is changed or deleted.</p>
+    <button id="chores-upload-go" class="btn-lg btn-accent" style="width:100%;margin-top:0.5rem;" onclick="window.confirmChoreUpload()">Add</button>
+    <button class="btn-lg" style="width:100%;margin-top:0.5rem;" onclick="window.cancelChoreUpload()">Cancel</button>
   </div>
 </div>
 
@@ -427,7 +554,7 @@
 <!-- TOASTS -->
 <div class="toast" id="toast" role="status" aria-live="polite">Saved</div>
 <div class="toast" id="undo-toast" role="status" aria-live="polite">
-  <span id="undo-label">Deleted</span> — <button type="button" id="undo-btn" class="undo-btn" aria-label="Undo" onclick="window.popUndo()">Undo</button>
+  <span id="undo-label">Deleted</span> — <button type="button" id="undo-btn" class="undo-btn" disabled aria-label="Undo" onclick="window.popUndo()">Undo</button>
 </div>
 
 <div id="print-chart" aria-hidden="true"></div>

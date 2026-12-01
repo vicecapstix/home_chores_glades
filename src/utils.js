@@ -19,6 +19,14 @@ export async function sha256(str) {
 
 export const AVATARS = ['🦁', '🐯', '🐼', '🦊', '🐸', '🐵', '🐧', '🦄', '🐙', '🦖', '🐢', '🦋', '🚀', '⚽', '🎨', '🌈'];
 
+// Fixed list of chore icons (#257); anything else stored in the DB is never rendered.
+export const CHORE_ICONS = ['🧺', '🍽️', '🗑️', '🛏️', '🐶', '🌱', '🧹', '🚗', '🛁', '🍳', '📚', '🪴'];
+// Time of day for a chore (#297): the stored value is whitelisted and the label comes from this map.
+export const TIMES_OF_DAY = [{ id: 'morning', label: 'Morning' }, { id: 'afternoon', label: 'After school' }, { id: 'evening', label: 'Evening' }];
+export const validTimeOfDay = v => (TIMES_OF_DAY.some(x => x.id === v) ? v : '');
+export const timeOfDayLabel = v => (TIMES_OF_DAY.find(x => x.id === v) || {}).label || '';
+export const iconPrefix = t => (t && CHORE_ICONS.includes(t.icon) ? t.icon + ' ' : '');
+
 // '<emoji> ' for a member with a valid avatar, else '' (tampered DB values are never rendered).
 export function avatarPrefix(m) {
   return m && AVATARS.includes(m.avatar) ? m.avatar + ' ' : '';
@@ -27,26 +35,48 @@ export function avatarPrefix(m) {
 export const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 // Start (local midnight, ms) of the most recent selected weekday that has begun (today or earlier), or null.
-export function prevScheduledStart(days, now = Date.now()) {
+export function prevScheduledStart(days, now = Date.now(), sched = null) {
   const sel = (days || []).map(Number).filter(d => d >= 0 && d <= 6);
   if (!sel.length) return null;
   const d = new Date(now);
   d.setHours(0, 0, 0, 0);
-  for (let i = 0; i < 7; i++) {
-    if (sel.includes(d.getDay())) return d.getTime();
+  for (let i = 0, n = 7 * validEveryWeeks(sched && sched.everyWeeks); i < n; i++) { // off-weeks of "every N weeks" chores are skipped (#314)
+    if (sel.includes(d.getDay()) && weekIsOn(sched, d.getTime())) return d.getTime();
     d.setDate(d.getDate() - 1);
   }
   return null;
 }
 
+// "Every N weeks" for Specific-days chores (#314): 2-4, else 1 (every week).
+export const WEEKS_MIN = 2, WEEKS_MAX = 4;
+export function validEveryWeeks(n) {
+  const v = typeof n === 'string' && n.trim() !== '' ? Number(n) : n;
+  return Number.isInteger(v) && v >= WEEKS_MIN && v <= WEEKS_MAX ? v : 1;
+}
+
+// Is the (Mon-Sun, local) week containing `ms` an "on" week for this chore? Whole weeks from the anchor week
+// are counted from the local Y-M-D via Date.UTC, so a DST change cannot shift it. True when unset or invalid.
+export function weekIsOn(t, ms = Date.now()) {
+  const n = validEveryWeeks(t && t.everyWeeks);
+  if (n === 1 || !t || !validDateStr(t.weekAnchor)) return true;
+  const mon = s => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };
+  const weeks = Math.round((mon(getWeekStart(ms)) - mon(getWeekStart(parseLocalDate(t.weekAnchor)))) / 604800000);
+  return ((weeks % n) + n) % n === 0;
+}
+
 // lastDone value for a brand-new task so it is not instantly overdue.
 export function initialLastDone(freq, now = Date.now()) {
-  if ((freq && freq.freq || freq) === 'weekdays') { // start of today minus 1 ms: due today if today is a scheduled day, never overdue for earlier days
+  const kind = freq && freq.freq || freq; // accepts a freq string or a task-like object (#275)
+  if (kind === 'weekdays') { // start of today minus 1 ms: due today if today is a scheduled day, never overdue for earlier days
     const s = new Date(now); s.setHours(0, 0, 0, 0);
     return s.getTime() - 1;
   }
   const d = new Date(now);
-  if (freq === 'monthly') return addMonthClamped(d, -1).getTime(); // due today
+  if (kind === 'monthly') { // due today; on the 29th-31st the clamped month is shorter, so move the anchor on until the cycle reaches today (#307)
+    const a = addMonthClamped(d, -1);
+    while (daysSince(a.getTime(), now) > cycleDays('monthly', a.getTime())) a.setDate(a.getDate() + 1);
+    return a.getTime();
+  }
   d.setDate(d.getDate() - freqDays(freq));
   return d.getTime();
 }
@@ -95,7 +125,7 @@ export function rotationTag(t, memberNames) {
 
 export function freqLabel(t) {
   return t.freq === 'weekdays'
-    ? (t.days || []).map(Number).sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(d => DAY_NAMES[d]).join(', ') || 'No days'
+    ? ((t.days || []).map(Number).sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(d => DAY_NAMES[d]).join(', ') || 'No days') + (validEveryWeeks(t.everyWeeks) > 1 ? ' · every ' + validEveryWeeks(t.everyWeeks) + ' wks' : '')
     : t.freq === 'interval' ? 'Every ' + (validInterval(t.intervalDays) || 7) + ' days'
     : t.freq;
 }
@@ -132,13 +162,33 @@ export function localDateStr(d = new Date()) {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
 
+// Streak freezes (#227): earn 1 per FREEZE_EVERY-day streak (max FREEZE_MAX held); one is
+// spent to bridge a single missed day. Never spent while the house is paused.
+export const FREEZE_EVERY = 7, FREEZE_MAX = 2;
+export const freezeCount = m => Math.min(FREEZE_MAX, Math.max(0, Math.floor(Number(m && m.freezes) || 0)));
+export const freezeTag = m => (freezeCount(m) ? ' ❄️' + freezeCount(m) : '');
+
+const dayOffset = (ts, n) => { const d = new Date(ts); d.setDate(d.getDate() + n); return localDateStr(d); };
+
+// Pure: streak and freezes after a completion at `nowTs`.
+export function nextStreak(m, nowTs, paused = false) {
+  const today = localDateStr(new Date(nowTs)), last = m.lastStreakDate, old = m.streak || 0;
+  let freezes = freezeCount(m), streak;
+  if ((last && last > today) || last === today) return { streak: old, freezes };
+  if (last === dayOffset(nowTs, -1)) streak = old + 1;
+  else if (last === dayOffset(nowTs, -2) && freezes > 0 && !paused && old > 0) { streak = old + 1; freezes--; }
+  else streak = 1;
+  if (streak > old && streak % FREEZE_EVERY === 0 && freezes < FREEZE_MAX) freezes++;
+  return { streak, freezes };
+}
+
 // Streak to display: stored streak only if the last completion was today or
-// yesterday (local), otherwise 0. Display-only; never written back.
+// yesterday (local), or two days ago with a freeze held. Display-only; never written back.
 export function currentStreak(m, now = Date.now()) {
   if (!m || !m.streak || !m.lastStreakDate) return 0;
-  const y = new Date(now); y.setDate(y.getDate() - 1);
   const last = m.lastStreakDate;
-  return (last === localDateStr(new Date(now)) || last === localDateStr(y)) ? m.streak : 0;
+  if (last === localDateStr(new Date(now)) || last === dayOffset(now, -1)) return m.streak;
+  return last === dayOffset(now, -2) && freezeCount(m) > 0 && !isPausedNow(now) ? m.streak : 0;
 }
 
 export function getWeekStart(from) {
@@ -154,6 +204,9 @@ export function prevWeekStart(from) {
   return localDateStr(new Date(y, m - 1, d - 7));
 }
 
+// Numbers from the database are untrusted: anything that is not a finite number becomes 0 (#247).
+export function num(x) { const n = Number(x); return Number.isFinite(n) ? n : 0; }
+
 // Per-member points and completions for the local week starting on `weekStart`
 // (Mon 00:00 to next Mon 00:00), computed from history. Members with nothing
 // are omitted. Sorted by points desc, then name.
@@ -165,8 +218,8 @@ export function weekRecap(history, weekStart) {
   (history || []).forEach(e => {
     if (!e || !e.person || !(e.completedAt >= start && e.completedAt < end)) return;
     const r = by[e.person] || (by[e.person] = { name: e.person, points: 0, count: 0 });
-    r.points += e.points || 0;
-    if (e.type !== 'bonus') r.count++;
+    r.points += num(e.points);
+    if (!e.type) r.count++;
   });
   return Object.values(by).filter(r => r.points > 0 || r.count > 0)
     .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
@@ -187,8 +240,8 @@ export function memberWeeks(history, member, now = Date.now(), n = 4, cap = 500)
     let points = 0, count = 0;
     list.forEach(e => {
       if (!e || e.person !== member || !(e.completedAt >= start && e.completedAt < end)) return;
-      points += e.points || 0;
-      if (e.type !== 'bonus') count++;
+      points += num(e.points);
+      if (!e.type) count++;
     });
     weeks.push({ weekStart: localDateStr(new Date(start)), points, count, partial: capped && oldest > start });
   }
@@ -213,10 +266,30 @@ export function lastWeekChampion(history, from, cap = 500) {
 
 // Points earned this week; stale (previous-week) totals count as 0.
 export function currentWeekPoints(m) {
-  return m && m.weekStart === getWeekStart() ? (m.weekPoints || 0) : 0;
+  return m && m.weekStart === getWeekStart() ? num(m.weekPoints) : 0;
+}
+
+// Optional per-chore points override (#313): a whole number from 1 to 50, else 0 (ignored).
+export const POINTS_MIN = 1, POINTS_MAX = 50;
+export function validPoints(n) {
+  const v = typeof n === 'string' && n.trim() !== '' ? Number(n) : n;
+  return Number.isInteger(v) && v >= POINTS_MIN && v <= POINTS_MAX ? v : 0;
+}
+
+// Optional per-chore time estimate (#358): whole minutes 1-180, else 0 (ignored). Display only, never affects points.
+export const MINUTES_MIN = 1, MINUTES_MAX = 180;
+export function validMinutes(n) {
+  const v = typeof n === 'string' && n.trim() !== '' ? Number(n) : n;
+  return Number.isInteger(v) && v >= MINUTES_MIN && v <= MINUTES_MAX ? v : 0;
+}
+export function minutesLabel(t) {
+  const m = t && typeof t.minutes === 'number' ? validMinutes(t.minutes) : 0; // stored value must be a number
+  return m ? '~' + m + ' min' : '';
 }
 
 export function taskPoints(t) {
+  const o = typeof t.pointsOverride === 'number' ? validPoints(t.pointsOverride) : 0; // stored value must be a number
+  if (o) return o;
   const base = t.freq === 'interval'
     ? (n => n <= 2 ? 1 : n <= 7 ? 3 : n <= 14 ? 5 : 8)(freqDays(t))
     : { daily: 1, weekly: 3, weekdays: 3, fortnightly: 5, monthly: 8, once: 8 }[t.freq] || 1;
@@ -239,6 +312,13 @@ let _pausedUntil = '';
 export function setPauseUntil(d) { _pausedUntil = d || ''; }
 export function isPausedNow(now = Date.now()) { return !!_pausedUntil && localDateStr(new Date(now)) <= _pausedUntil; }
 
+// Seasonal chores (#300): task.offUntil (YYYY-MM-DD, inclusive) switches one chore off.
+export const validDateStr = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
+export const parseLocalDate = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, m - 1, d); };
+// True when the chore is switched off on the given local date (YYYY-MM-DD), inclusive of offUntil (#350).
+export function offOnDate(t, dateStr) { return !!t && validDateStr(t.offUntil) && dateStr <= t.offUntil; }
+export function isOffNow(t, now = Date.now()) { return !!t && validDateStr(t.offUntil) && localDateStr(new Date(now)) <= t.offUntil; }
+
 // Away mode (#176): per-member awayUntil (YYYY-MM-DD, inclusive). Armed from applySnapshot.
 let _away = {};
 export function setAwayMembers(members) {
@@ -255,11 +335,32 @@ export function awayNames(now = Date.now()) { return Object.keys(_away).filter(n
 
 export function dueStatus(t, now = Date.now()) {
   if (!t.done && isPausedNow(now)) return 'ok'; // holiday pause: nothing is due
+  if (!t.done && isOffNow(t, now)) return 'ok'; // switched off for the season (#300)
   if (!t.done && isAwayNow(t.person, now)) return 'ok'; // assignee is away
   if (!t.done && t.checkPending) return 'ok'; // waiting for a parent check (#238)
-  const s = rawDueStatus(t, now);
+  // Off date passed but the switch-back isn't written yet (readonly TV): show it as due that day (#308).
+  const s = rawDueStatus(!t.done && t.freq !== 'once' && validDateStr(t.offUntil) && !isOffNow(t, now) ? { ...t, lastDone: initialLastDone(t, now) } : t, now);
   // A skipped occurrence counts as on track until it would be overdue again.
   return isSkipped(t) && s !== 'overdue' ? 'ok' : s;
+}
+
+// How late an overdue chore is (#402): whole local days past its due day, display only.
+// 0 unless dueStatus says overdue, so pause / away / off / done / skipped / waiting-for-check are excluded.
+export function daysLate(t, now = Date.now()) {
+  if (!t || dueStatus(t, now) !== 'overdue') return 0;
+  if (t.freq === 'once') return validDateStr(t.dueDate) ? Math.max(0, daysSince(parseLocalDate(t.dueDate).getTime(), now)) : 0;
+  if (t.freq === 'weekdays') {
+    const p = prevScheduledStart(t.days, now, t);
+    return p === null ? 0 : Math.max(0, daysSince(p, now));
+  }
+  const u = validDateStr(t.offUntil) && !isOffNow(t, now) ? { ...t, lastDone: initialLastDone(t, now) } : t; // same as dueStatus
+  return Math.max(0, daysSince(u.lastDone || 0, now) - cycleDays(u, u.lastDone));
+}
+// 'Due today' / '1 day late' / 'N days late' for an overdue chore, else ''.
+export function lateLabel(t, now = Date.now()) {
+  if (!t || dueStatus(t, now) !== 'overdue') return '';
+  const n = daysLate(t, now);
+  return n <= 0 ? 'Due today' : n === 1 ? '1 day late' : n + ' days late';
 }
 
 // Due-time reminder (#150): true when the chore's dueTime moment falls on today, has passed, and the
@@ -268,7 +369,7 @@ export function dueTimePassedToday(t, now = Date.now()) {
   if (!t || t.done || !validTime(t.dueTime) || dueStatus(t, now) !== 'overdue') return false;
   const today = localDateStr(new Date(now));
   if (t.freq === 'once') return t.dueDate === today;
-  if (t.freq === 'weekdays') return (t.days || []).map(Number).includes(new Date(now).getDay());
+  if (t.freq === 'weekdays') return (t.days || []).map(Number).includes(new Date(now).getDay()) && weekIsOn(t, now);
   const d = new Date(t.lastDone || 0);
   d.setDate(d.getDate() + cycleDays(t, t.lastDone));
   return localDateStr(d) === today;
@@ -317,13 +418,13 @@ function baseStatus(t, now = Date.now()) {
     return 'ok';
   }
   if (t.freq === 'weekdays') {
-    const p = prevScheduledStart(t.days, now);
+    const p = prevScheduledStart(t.days, now, t);
     if (p === null || (t.lastDone || 0) >= p) return 'ok';
     const today = new Date(now); today.setHours(0, 0, 0, 0);
     return p === today.getTime() ? 'soon' : 'overdue';
   }
   const d = cycleDays(t, t.lastDone), s = daysSince(t.lastDone || 0, now);
-  if (s >= d) return 'overdue';
+  if (s > d) return 'overdue'; // the due day itself is 'soon' (#222)
   if (s >= d - 1) return 'soon';
   return 'ok';
 }
@@ -333,6 +434,7 @@ export function todayProgress(tasks, now = Date.now()) {
   const today = localDateStr(new Date(now));
   let done = 0, total = 0;
   for (const t of tasks || []) {
+    if (isOffNow(t, now)) continue; // switched off for the season (#301)
     if (t.done) {
       if (t.lastDone && localDateStr(new Date(t.lastDone)) === today) { done++; total++; }
       continue;
@@ -340,8 +442,8 @@ export function todayProgress(tasks, now = Date.now()) {
     if (isSkipped(t)) continue;
     const s = dueStatus(t, now);
     let dueToday = t.freq === 'once' ? t.dueDate === today : t.freq === 'weekdays' && s === 'soon';
-    // Recurring chore with a due time: 'soon' until the time passes, but still due today (#161).
-    if (!dueToday && s === 'soon' && t.freq !== 'once' && t.freq !== 'weekdays' && validTime(t.dueTime)) {
+    // Recurring chore 'soon': counts as due today when its cycle ends today (#161, #222).
+    if (!dueToday && s === 'soon' && t.freq !== 'once' && t.freq !== 'weekdays') {
       const d = new Date(t.lastDone || 0);
       d.setDate(d.getDate() + cycleDays(t, t.lastDone));
       dueToday = localDateStr(d) === today;
@@ -399,28 +501,38 @@ export function weekPlan(tasks, now = Date.now()) {
   for (const t of Object.values(tasks || {})) {
     if (!t || !t.name) continue;
     const doneOn = t.done && t.lastDone ? localDateStr(new Date(t.lastDone)) : '';
-    const item = day => ({ id: t.id, name: t.name, person: t.person || '', dueTime: validTime(t.dueTime), done: !!t.done && doneOn === day.date });
+    const off = day => offOnDate(t, day.date); // switched off per plan day (#301, #350)
+    const item = day => ({ id: t.id, name: t.name, icon: iconPrefix(t), person: t.person || '', dueTime: validTime(t.dueTime), minutes: typeof t.minutes === 'number' ? validMinutes(t.minutes) : 0, done: !!t.done && doneOn === day.date });
     if (t.freq === 'once') {
       if (t.done || !/^\d{4}-\d{2}-\d{2}$/.test(String(t.dueDate || ''))) continue;
       const day = days.find(x => x.date === (t.dueDate < todayStr ? todayStr : t.dueDate)); // overdue one-offs are due now
-      if (day) day.items.push(item(day));
+      if (day && !off(day)) day.items.push(item(day));
     } else if (t.freq === 'weekdays') {
       const sel = (t.days || []).map(Number);
-      days.forEach(day => { if (sel.includes(day.dow)) day.items.push(item(day)); });
+      days.forEach(day => { if (sel.includes(day.dow) && weekIsOn(t, parseLocalDate(day.date).getTime()) && !off(day)) day.items.push(item(day)); });
     } else if (t.freq === 'daily') {
-      days.forEach(day => day.items.push(item(day)));
+      days.forEach(day => { if (!off(day)) day.items.push(item(day)); });
     } else {
       const due = new Date(t.lastDone || 0);
       due.setDate(due.getDate() + cycleDays(t, t.lastDone));
       let ds = localDateStr(due);
       if (ds < todayStr) ds = todayStr; // overdue: due now
       const day = days.find(x => x.date === ds);
-      if (day) day.items.push(item(day));
+      if (day && !off(day)) day.items.push(item(day));
     }
   }
   for (const day of days) {
     if (day.paused) day.items = [];
+    day.minutes = {}; // total estimated minutes per person ('' = Anyone), only chores with an estimate
+    for (const it of day.items) if (it.minutes) day.minutes[it.person] = (day.minutes[it.person] || 0) + it.minutes;
     day.items.sort((a, b) => (a.dueTime || '99:99').localeCompare(b.dueTime || '99:99') || String(a.name).localeCompare(String(b.name)));
   }
   return days;
+}
+
+// Pure: payouts as a list, oldest first (stored as an object keyed p<at>).
+export function payoutList(member) {
+  const p = member && member.payouts;
+  const list = Array.isArray(p) ? p : (p && typeof p === 'object' ? Object.values(p) : []);
+  return list.filter(x => x && Number.isFinite(Number(x.at))).sort((a, b) => a.at - b.at);
 }
