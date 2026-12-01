@@ -22,40 +22,56 @@ src/
   auth.js          — login/session flow, member PIN, isAdmin, currentMember
   utils.js         — pure helpers: esc, sha256, dueStatus, taskPoints, freqDays, …
   ui.js            — showToast, toggleTheme, leaderboard, stats, templates, modals
-  tasks.js         — task CRUD, toggle (check/uncheck), subtasks, claim, skip, move up/down reorder
+  tasks.js         — task CRUD, duplicate ("Copy" in the edit view), toggle (check/uncheck), subtasks, claim, skip, move up/down reorder
   members.js       — member add/remove/toggleRole
   render.js        — DOM rendering: render(), cardHTML(), filters, select/bulk mode
   modals.js        — modal stack manager + browser back-button support
   notifications.js — overdue browser notifications (30-min interval check)
+  quiethours.js    — device-local quiet hours (default 21:00-07:00, localStorage ff_quiet): holds notifications back, one summary when it ends; header 🔕 toggle
+  morning.js       — device-local morning reminder time (localStorage ff_morning, off by default) + 🌅 header button; notifications.js sends one 'Good morning Bo - N chores today' per day (no Firebase)
   pending.js       — in-memory tracker of unsynced task writes (not-synced tag, retry)
   undo.js          — command-pattern undo stack (max 20, 5s toast window)
   a11y.js          — dialog accessibility: Esc to close, focus restore, Tab trap
   savings.js       — member saving goal: pin a reward, progress bar on chip and TV
   backup.js        — admin JSON backup download
+  backupreminder.js — admin banner after 30 days without a backup download on this device; Later = 7 days (localStorage, display only)
+  chorestreak.js   — per-chore streak tag '🔁 N in a row' on cards and TV: computed at render time from history completions (display only)
   chorefile.js     — admin download/upload of the chore list only (preview, skips duplicates, one multi-path add)
   bonus.js         — admin ± Points: bonus/deduction with history entry + undo
   cache.js         — device-local snapshot cache (localStorage) for offline start
   connection.js    — online/offline indicator (Firebase .info/connected)
   goal.js          — family daily goal bar + celebration (display only)
+  mydone.js        — member's own "All done for today" banner, once per day per device (display only)
   install.js       — "Install app" button + iOS Add-to-Home-Screen hint
   history.js       — activity history modal
+  cheer.js         — parent cheer: admin 👏 on a History completion (state/history/<i>/cheer, transaction), member banner once per device
   pause.js         — holiday/pause mode
   fairness.js      — admin fairness report: points/completions per member, last 28 days (display only)
+  datasize.js      — admin data size readout: bytes of /state (no PIN hashes), counts, rough monthly download (display only)
   progress.js      — "My progress" modal: last 4 weeks of points/completions
   printchart.js    — admin printable Mon–Sun weekly chart (browser print)
   pwa.js           — service worker registration
   week.js          — "This week" planner modal (display only)
+  weekics.js       — "Download calendar (.ics)" for the This week planner: built in the browser, no network, no writes
   tocheck.js       — admin "To check" list + header count for parent checks; daily local notification (#239)
   redemptions.js   — reward requests: request, approve/deny, refund
   claims.js        — extra job claims: member logs an unlisted job, admin approves points (state/claims)
+  swaps.js         — chore swaps: offer own pending chore to a sibling, accept/decline, 24 h expiry (state/swaps)
   rewards.js       — rewards catalog UI
   rollover.js      — local timer so open screens roll over resets/due status
+  seasonal.js      — chore "Switch off until" (task.offUntil): checkOffExpiry switches it back on
   away.js          — per-member away mode (members/<name>/awayUntil), expiry + return patch
   restore.js       — admin restore from JSON backup (validate, caps, keeps PINs)
   theme.js         — Auto/Light/Dark theme setting (follows prefers-color-scheme)
+  textsize.js      — Normal/Large/Extra large text size (html.ts-* class), device-local; ?text=large on the TV
   teamgoal.js      — family weekly points goal (state/teamGoal), bar + admin form
+  birthday.js      — member birthday (members/<name>/birthday 'MM-DD'): admin field in the Admin Panel, '🎂 Happy birthday' banner on that local date (display only)
   doublepoints.js  — double-points day (state/doublePoints {date, mult}), banner + admin form
+  bonuschore.js    — bonus chore of the day (state/bonusChore {date, taskId, extra}): +1..20 points on one chore for one local date, tag on card/TV, admin form
+  pocketmoney.js   — pocket money: display-only rate (state/pocketMoney {pts, amount}), owed on chips/TV, admin Mark paid + undo
   tv.js            — TV dashboard helpers for ?readonly=1
+  tvscroll.js      — TV: slowly auto-scroll a chore section taller than its slot; '+N more' under reduced motion; held at night (display only)
+  appbadge.js      — installed-app icon badge: my chores still due today (Badging API, display only)
   starter.js       — built-in starter chore list + "Add from list" modal (static code, survives a wipe)
   public/          — sw.js, manifest.webmanifest, icons (copied to dist/ by Vite)
 tests/             — Vitest unit tests (Firebase mocked; never touch a live DB)
@@ -99,15 +115,21 @@ Database path: `/state`
   members:   { "Alice": { name, role, pinHash, points, weekPoints, weekStart,
                            streak, lastStreakDate, completedCount, badges }, … }
   tasks:     { "t<timestamp>": { id, name, freq, person, done, lastDone, … } }
-  history:   [ { taskId, taskName, person, completedAt, points }, … ]  ← max 500
+  history:   [ { taskId, taskName, person, completedAt, points, checkedBy?, cheer? }, … ]  ← max 500; chore completions
+             also: { type:'bonus', taskName:'Bonus: <reason>', person, points (±), reason, by, completedAt } (admin ± Points, claims)
+             and:  { type:'swap', taskId, taskName:'Swap: …', person (taker), from, points:0, completedAt }
   nextId:    <number>
-  templates: { "tpl<timestamp>": { id, name, tasks: [{name,freq,difficulty}] } }
-  rewards:   { "<id>": { id, name, cost, icon } }
+  templates: { "tpl<timestamp>": { id, name, tasks: [{name,freq,difficulty, days?, everyWeeks?, intervalDays?, category?, notes?,
+                                                     dueTime?, needsCheck?, icon?, pointsOverride?, minutes?, timeOfDay?, subtasks?: [names]}] } }
+  rewards:   { "<id>": { id, name, cost, icon, perWeek?, stock? } }  ← stock optional whole 1-99 = copies left (absent = unlimited); a pending request reserves one (transaction on rewards/<id>/stock), deny/undo returns it
   teamGoal:  { points, reward }  ← weekly family goal; progress computed from history
   claims:    { "cl<timestamp>": { id, member, name, points, requestedAt } }  ← pending only, max 20 per member
-  redemptions: { "<id>": { id, rewardId, rewardName, cost, member, requestedAt, status, …, givenAt?, givenBy? } }
+  swaps:     { "sw<timestamp>": { id, taskId, taskName, from, to, offeredAt, lastDone } }  ← open chore-swap offers, max 50; expire after 24 h or when the chore is done/reset/reassigned
+  redemptions: { "<id>": { id, rewardId, rewardName, cost, member, requestedAt, status, note?, …, givenAt?, givenBy? } }
   pause:     { until, by, since }  ← house pause (holiday mode); absent when not paused
   doublePoints: { date, mult }  ← double-points day (x2/x3 on one local date); absent when off
+  bonusChore: { date, taskId, extra }  ← bonus chore of the day (+1..20 extra points on one chore, one local date); absent when off
+  pocketMoney: { pts, amount }  ← display-only points-to-cash rate (pts 1-1000, amount 0.01-1000); absent when off
 ```
 
 Required rules (Firebase Console → Realtime Database → Rules):
@@ -135,6 +157,8 @@ Firebase Anonymous Auth is initialized in `src/firebase.js:initAuth()` and grace
 4. The shared `state` object in `src/state.js` is mutated in place — all modules import and read it directly
 
 ### Module dependency graph (simplified)
+Core modules only — the file-structure list above is the complete module list. Later feature modules (savings, bonus, redemptions, claims, swaps, week, away, …) follow the same pattern: they import `state`, `config`, `firebase`, `ui` and `utils` as needed and are wired up through `window.*` handlers in `main.js`.
+
 ```
 main.js
  ├── config.js         (no local imports)
@@ -215,6 +239,8 @@ Every piece of user-supplied data injected into `innerHTML` or an `onclick` stri
   freq,          // 'daily'|'weekdays'|'weekly'|'fortnightly'|'monthly'|'once'|'interval'
   intervalDays,  // whole days between resets, only used when freq === 'interval' ("Every N days")
   days,          // number[] 0-6 (Sun=0), only used when freq === 'weekdays'
+  everyWeeks,    // 2-4: weekdays chore repeats every N weeks (omitted = every week); off-weeks are never due and don't reset (weekIsOn() in src/utils.js)
+  weekAnchor,    // Monday YYYY-MM-DD of an "on" week, set when saved with everyWeeks >= 2 (omitted otherwise)
   dueDate,       // YYYY-MM-DD string, only used when freq === 'once'
   dueTime,       // 'HH:MM' optional due time (omitted when unset)
   person,        // member name string, or '' for "Anyone"
@@ -223,13 +249,19 @@ Every piece of user-supplied data injected into `innerHTML` or an `onclick` stri
   lastDoneBy,    // member name — set on check, cleared on uncheck (prevents point farming)
   lastDonePoints,// points awarded — set on check, cleared on uncheck
   lastDoneBadges,// badge ids that check awarded (null when none) — uncheck takes back those whose check now fails, then clears it
+  lastDoneAt,    // tick time (ms), set on check and cleared on uncheck; unlike lastDone it is never shifted by a pause/away resume, so uncheck finds its history row (#389)
   notes,         // string, max 300 chars
   needsCheck,    // true when a parent must check the job before points are given (omitted otherwise)
   checkPending,  // { by, at } while a member's tick waits for a parent check (no points yet)
   checkNote,     // optional reason (<=100 chars) from "Not yet"; cleared on the next tick
   difficulty,    // 'easy'|'medium'|'hard'
   category,      // one of CATEGORIES or ''
+  icon,          // optional emoji from CHORE_ICONS (src/utils.js); anything else is ignored (omitted when unset)
   subtasks,      // { 's<timestamp>': { id, name, done } }
+  offUntil,      // YYYY-MM-DD inclusive: chore switched off for the season (never due, no resets); removed by checkOffExpiry (omitted when unset)
+  pointsOverride,// whole number 1-50 replacing the freq x difficulty points (omitted when unset); validPoints()/taskPoints() in src/utils.js
+  minutes,       // whole number 1-180: optional "about N min" estimate, display only (card tag, This week totals); omitted when unset; validMinutes() in src/utils.js
+  timeOfDay,     // 'morning'|'afternoon'|'evening' (After school) — optional label; anything else is ignored (omitted when unset)
   order,         // number used for move up/down ordering
   rotation,      // string[] of 2+ member names; person advances on each reset (omitted when off)
   skippedAt,     // timestamp ms of the last "Skip this time" (equals lastDone while skipped)
@@ -237,6 +269,7 @@ Every piece of user-supplied data injected into `innerHTML` or an `onclick` stri
   lastDoneWeek,  // YYYY-MM-DD week start the points were counted in, so uncheck reverses the right week
   prevStreak,    // completer's streak before this check, restored on uncheck
   prevStreakDate,// completer's lastStreakDate before this check, restored on uncheck
+  prevFreezes,   // completer's streak freezes before this check, restored on uncheck
 }
 ```
 
@@ -251,14 +284,18 @@ Every piece of user-supplied data injected into `innerHTML` or an `onclick` stri
   weekStart,      // YYYY-MM-DD of the Monday that started the current week
   streak,         // consecutive days with at least one completion
   lastStreakDate, // YYYY-MM-DD of last completion (for streak tracking)
+  freezes,        // streak freezes held (0-2): +1 per 7-day streak, one spent to bridge a single missed day
   completedCount, // all-time task completions
   badges,         // string[] — badge ids from BADGES: 'first', 'getting_started', 'tenacious', 'half_century',
                   //   'century', 'consistent', 'on_fire', 'dedicated'
   colorIdx,       // index into PCOLS, assigned once so colours stay stable
   avatar,         // optional emoji avatar (one of AVATARS)
+  birthday,       // optional 'MM-DD' (month and day only, no year); banner on that local date
   awayUntil,      // YYYY-MM-DD inclusive, only while away (away mode)
   awaySince,      // timestamp ms the away period started
   goalRewardId,   // reward id the member is saving towards (saving goal)
+  payouts,        // { 'p<at>': { at, by, points, earned? } } pocket-money payouts, newest 52; points = all-time points at payout, earned = points + spent (absent on older payouts)
+  spent,          // net points spent on rewards (spend minus refunds, never < 0); pocket money adds it back to points so a spend is not a loss (#347)
 }
 ```
 

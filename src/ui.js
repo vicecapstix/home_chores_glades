@@ -2,7 +2,7 @@ import { state, getMembers, memberColor } from './state.js';
 import { PCOLS, BADGES, CATEGORIES, READONLY } from './config.js';
 import { openModal, closeModal } from './modals.js';
 import { patchPaths } from './firebase.js';
-import { esc, num, jsq, avatarPrefix, sha256, initialLastDone, validInterval, validTime, dueStatus, localDateStr, currentStreak, currentWeekPoints, weekRecap, lastWeekChampion } from './utils.js';
+import { CHORE_ICONS, validTimeOfDay, validEveryWeeks, getWeekStart, esc, num, jsq, avatarPrefix, sha256, initialLastDone, validInterval, validTime, dueStatus, localDateStr, currentStreak, currentWeekPoints, weekRecap, lastWeekChampion, freezeTag, validPoints, validMinutes, payoutList } from './utils.js';
 import { cycleTheme, initTheme } from './theme.js';
 import { isAdmin } from './auth.js';
 
@@ -95,7 +95,7 @@ export function leaderboardHTML(tab) {
       '<span class="lb-rank">' + rank + '</span>' +
       '<span class="lb-name" style="background:' + c.bg + ';color:' + c.text + ';">' + esc(avatarPrefix(m)) + esc(m.name) + '</span>' +
       '<span class="lb-pts">' + pts + ' pts</span>' +
-      (streak > 0 ? '<span class="lb-streak">🔥 ' + streak + '</span>' : '') +
+      (streak > 0 ? '<span class="lb-streak">🔥 ' + streak + freezeTag(m) + '</span>' : '') +
       (badgeIcons ? '<span class="lb-badges">' + badgeIcons + '</span>' : '') +
       '</div>';
   }).join('') || '<div class="empty">No members yet.</div>';
@@ -138,7 +138,7 @@ function renderStats() {
   const from = getStatsFromTs();
   const history = (state.history || []).filter(e => e.completedAt >= from);
   const counts = {};
-  history.forEach(e => { if (e.person && e.type !== 'bonus') counts[e.person] = (counts[e.person] || 0) + 1; });
+  history.forEach(e => { if (e.person && !e.type) counts[e.person] = (counts[e.person] || 0) + 1; });
   const max = Math.max(1, ...Object.values(counts).concat([0]));
   const el = document.getElementById('stats-chart');
   const members = getMembers();
@@ -182,6 +182,18 @@ export function exportCSV(from, to) {
       csvField(e.points || 0),
     ].join(',') + '\n';
   });
+  // Pocket-money payouts (#229): one row per payout, task "Payout", points = member's total at payout.
+  Object.values(state.members || {}).forEach(m => payoutList(m).filter(p => p.at >= fromTs && p.at <= toTs).forEach(p => {
+    const d = new Date(p.at);
+    csv += [
+      csvField(localDateStr(d)),
+      csvField(String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')),
+      csvField(m.name || ''),
+      csvField('Payout' + (p.by ? ' by ' + p.by : '')),
+      '', '',
+      csvField(num(p.points)),
+    ].join(',') + '\n';
+  }));
   const a = document.createElement('a');
   a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
   a.download = 'chores-export.csv';
@@ -226,11 +238,16 @@ export function templateTask(t) {
   return {
     name: t.name, freq: t.freq, difficulty: t.difficulty || 'easy',
     ...(t.freq === 'weekdays' ? { days: t.days || [] } : {}),
+    ...(t.freq === 'weekdays' && validEveryWeeks(t.everyWeeks) > 1 ? { everyWeeks: validEveryWeeks(t.everyWeeks) } : {}),
     ...(t.freq === 'interval' ? { intervalDays: validInterval(t.intervalDays) || 7 } : {}),
     ...(CATEGORIES.includes(t.category) && t.category ? { category: t.category } : {}),
     ...(t.notes ? { notes: String(t.notes).slice(0, 300) } : {}),
     ...(validTime(t.dueTime) ? { dueTime: t.dueTime } : {}),
     ...(t.needsCheck ? { needsCheck: true } : {}), // parent check (#240)
+    ...(CHORE_ICONS.includes(t.icon) ? { icon: t.icon } : {}),
+    ...(validPoints(t.pointsOverride) ? { pointsOverride: validPoints(t.pointsOverride) } : {}),
+    ...(validMinutes(t.minutes) ? { minutes: validMinutes(t.minutes) } : {}),
+    ...(validTimeOfDay(t.timeOfDay) ? { timeOfDay: t.timeOfDay } : {}),
     ...(subs.length ? { subtasks: subs } : {}),
   };
 }
@@ -269,6 +286,7 @@ export function applyTemplate(id) {
     state.tasks[taskId] = {
       id: taskId, name: t.name, freq: t.freq, difficulty: t.difficulty || 'easy',
       ...(t.freq === 'weekdays' ? { days: t.days || [] } : {}),
+      ...(t.freq === 'weekdays' && validEveryWeeks(t.everyWeeks) > 1 ? { everyWeeks: validEveryWeeks(t.everyWeeks), weekAnchor: getWeekStart() } : {}),
       ...(t.freq === 'interval' ? { intervalDays: validInterval(t.intervalDays) || 7 } : {}),
       done: false, lastDone: initialLastDone(t),
       person: '', order: Date.now() + added,
@@ -276,6 +294,10 @@ export function applyTemplate(id) {
       category: CATEGORIES.includes(t.category) ? t.category : '', notes: String(t.notes || '').slice(0, 300),
       dueDate: t.freq === 'once' ? localDateStr() : '', ...(validTime(t.dueTime) ? { dueTime: t.dueTime } : {}),
       ...(t.needsCheck === true ? { needsCheck: true } : {}),
+      ...(CHORE_ICONS.includes(t.icon) ? { icon: t.icon } : {}),
+      ...(validPoints(t.pointsOverride) ? { pointsOverride: validPoints(t.pointsOverride) } : {}),
+      ...(validMinutes(t.minutes) ? { minutes: validMinutes(t.minutes) } : {}),
+      ...(validTimeOfDay(t.timeOfDay) ? { timeOfDay: t.timeOfDay } : {}),
       subtasks: Object.fromEntries((Array.isArray(t.subtasks) ? t.subtasks : []).slice(0, MAX_TPL_SUBTASKS).map((n, i) =>
         ['s' + now + i, { id: 's' + now + i, name: String(n).slice(0, 100), done: false }])),
     };

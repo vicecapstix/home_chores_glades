@@ -1,11 +1,20 @@
+import { streakTag } from './chorestreak.js';
 import { state, getMembers } from './state.js';
 import { PCOLS, BADGES, READONLY } from './config.js';
-import { renderTvStrip } from './tv.js';
+import { updateAppBadge } from './appbadge.js';
+import { renderTvStrip, renderTvTomorrow } from './tv.js';
 import { renderGoal } from './goal.js';
+import { renderMyDone } from './mydone.js';
+import { renderCheerBanner } from './cheer.js';
+import { renderBackupReminder } from './backupreminder.js';
 import { renderTeamGoal } from './teamgoal.js';
 import { renderDoublePointsBanner, activeMultiplier } from './doublepoints.js';
-import { awayText, esc, num, jsq, taskPoints, avatarPrefix, validTime, dueStatus, freqLabel, rotationTag, isMine, isSkipped, localDateStr, doneAgoLabel, currentStreak, goalHTML, isStaleDoneOnce, viewFromSearch } from './utils.js';
+import { renderBirthdayBanner } from './birthday.js';
+import { bonusFor } from './bonuschore.js';
+import { owedHTML } from './pocketmoney.js';
+import { awayText, esc, num, jsq, taskPoints, avatarPrefix, validTime, dueStatus, freqLabel, rotationTag, isMine, isSkipped, localDateStr, doneAgoLabel, currentStreak, iconPrefix, minutesLabel, timeOfDayLabel, isOffNow, parseLocalDate, goalHTML, isStaleDoneOnce, viewFromSearch, freezeTag, lateLabel } from './utils.js';
 import { pColor } from './ui.js';
+import { renderSwaps, canOfferSwap } from './swaps.js';
 import { syncTagHTML } from './pending.js';
 import { refreshToCheck } from './tocheck.js';
 
@@ -21,6 +30,7 @@ export function initRender(isAdminFn, currentMemberFn) {
 // ── Filter / select state ─────────────────────────────────────────────────────
 let filter     = 'all';
 let filterCat  = '';
+let searchQ    = ''; // chore search text (#354), render-time only
 let selectMode = false;
 let selectedIds = new Set();
 
@@ -43,6 +53,11 @@ export function syncViewToMember() {
   if (_viewMember !== undefined && me !== _viewMember) {
     filter = 'all';
     filterCat = '';
+    searchQ = '';
+    const si = document.getElementById('chore-search-input');
+    if (si) si.value = '';
+    const sx = document.getElementById('chore-search-clear');
+    if (sx) sx.classList.add('hidden');
     selectMode = false;
     selectedIds = new Set();
     _mineDefaulted = false;
@@ -171,9 +186,16 @@ export function render() {
   _renderFilters();
   _renderTasks();
   renderTvStrip();
+  renderTvTomorrow();
+  renderSwaps(_currentMember());
   renderGoal(Object.values(state.tasks || {}));
+  renderMyDone(state.tasks, _currentMember(), _isAdmin);
+  renderCheerBanner(state.history, _currentMember());
+  updateAppBadge(state.tasks, _currentMember()); // installed-app icon badge (#399)
+  renderBackupReminder(_isAdmin);
   renderTeamGoal();
   renderDoublePointsBanner();
+  renderBirthdayBanner();
   if (!READONLY) {
     document.body.setAttribute('data-role', _isAdmin() ? 'admin' : 'member');
   }
@@ -182,7 +204,7 @@ export function render() {
 // ── Header ────────────────────────────────────────────────────────────────────
 
 function _renderHeader() {
-  const tasks = _visibleTasks();
+  const tasks = _visibleTasks().filter(t => !isOffNow(t)); // switched-off chores aren't counted (#301)
   const total = tasks.length;
   const done  = tasks.filter(t => t.done).length;
   const over  = tasks.filter(t => dueStatus(t) === 'overdue').length;
@@ -209,10 +231,10 @@ function _renderMembers() {
     return '<span class="chip" data-member="' + esc(m) + '" style="background:' + c.bg + ';color:' + c.text + ';">' +
       esc(avatarPrefix(mem)) + esc(m) +
       ' <span style="opacity:0.55;font-size:0.75em">' + num(mem.points) + '</span>' +
-      (streak >= 2 ? ' 🔥' + streak : '') +
+      (streak >= 2 ? ' 🔥' + streak + freezeTag(mem) : '') +
       (awayText(mem) ? ' <span class="chip-away">' + esc(awayText(mem)) + '</span>' : '') +
       (badgeIcons ? ' ' + badgeIcons : '') +
-      goalHTML(mem, state.rewards) +
+      goalHTML(mem, state.rewards) + owedHTML(mem) +
       ' <span class="chip-del">×</span></span>';
   }).join('');
 }
@@ -249,7 +271,7 @@ function _statusPass(k, t) {
 function _renderFilters() {
   const container = document.getElementById('filters');
   if (!container) return;
-  const tasks = _visibleTasks();
+  const tasks = _visibleTasks().filter(t => !isOffNow(t)); // switched-off chores aren't counted (#301)
   // Status pill counts respect the active category; category counts respect the active status.
   const inCat = filterCat ? tasks.filter(t => t.category === filterCat) : tasks;
   const counts = {};
@@ -278,14 +300,43 @@ function _renderFilters() {
   container.innerHTML = html;
 }
 
+// Case-insensitive match on a chore's name or notes (#354). Empty query matches everything.
+export function matchesSearch(t, q) {
+  const needle = String(q || '').trim().toLowerCase();
+  return !needle || (String(t.name || '') + ' ' + String(t.notes || '')).toLowerCase().includes(needle);
+}
+
+export function setSearch(q) {
+  searchQ = String(q || '');
+  const input = document.getElementById('chore-search-input');
+  if (input && input.value !== searchQ) input.value = searchQ;
+  const x = document.getElementById('chore-search-clear');
+  if (x) x.classList.toggle('hidden', !searchQ);
+  _renderTasks();
+}
+
+export function clearSearch() {
+  setSearch('');
+  const input = document.getElementById('chore-search-input');
+  if (input) input.focus();
+}
+
 // ── Tasks list ────────────────────────────────────────────────────────────────
 
 export function renderTasks() { _renderTasks(); }
+export function renderFilters() { _renderFilters(); }
+export function renderHeader() { _renderHeader(); }
 
 function _renderTasks() {
   let tasks = _visibleTasks();
   tasks = tasks.filter(t => _statusPass(filter, t));
   if (filterCat) tasks = tasks.filter(t => t.category === filterCat);
+  const searching = !READONLY && !!searchQ.trim();
+  if (searching) tasks = tasks.filter(t => matchesSearch(t, searchQ));
+
+  // Switched-off chores (#300) live in a collapsed Off section, shown on the TV too (#301).
+  const offs = tasks.filter(t => isOffNow(t)).sort((a, b) => (a.order || 0) - (b.order || 0));
+  tasks = tasks.filter(t => !isOffNow(t));
 
   // Done one-offs from earlier days go to a collapsed section (hidden on the TV view) (#142).
   const stale = tasks.filter(t => isStaleDoneOnce(t)).sort((a, b) => (b.lastDone || 0) - (a.lastDone || 0));
@@ -318,18 +369,24 @@ function _renderTasks() {
     html += '</div>';
   }
   const showStale = !READONLY && stale.length;
-  if (!html && !showStale) {
+  if (!html && !showStale && !offs.length) {
     const noChores = !READONLY && _isAdmin() && !Object.keys(state.tasks || {}).length;
     html = noChores ? '<div class="empty">No chores yet — <button class="empty-link" onclick="window.openStarter()">Add from list</button></div>'
-      : '<div class="empty">Nothing here — all clear!</div>';
+      : '<div class="empty">' + (searching ? 'No chores match' : 'Nothing here — all clear!') + '</div>';
   }
   const taskList = document.getElementById('task-list');
   const kept = _captureInProgress(taskList);
   const staleOpen = !!taskList.querySelector('details.done-once[open]');
+  const offOpen = !!taskList.querySelector('details.off-chores[open]');
   if (showStale) {
     html += '<details class="section done-once"' + (staleOpen ? ' open' : '') + '><summary class="section-head"><span class="section-dot dot-done"></span>Done (' + stale.length + ')</summary>' +
       (_isAdmin() ? '<button class="btn-sm" onclick="window.clearDoneOnes()">Clear done one-offs</button>' : '') +
       stale.map(cardHTML).join('') + '</details>';
+  }
+  if (offs.length) {
+    html += '<details class="section off-chores"' + (offOpen ? ' open' : '') + '><summary class="section-head"><span class="section-dot dot-ok"></span>💤 Off (' + offs.length + ')</summary>' +
+      offs.map(t => '<div class="off-item">' + cardHTML(t) +
+        (!READONLY && _isAdmin() ? '<button type="button" class="btn-sm" onclick="window.switchOnNow(\'' + jsq(t.id) + '\')">Switch on now</button>' : '') + '</div>').join('') + '</details>';
   }
   taskList.innerHTML = html;
   _restoreInProgress(taskList, kept);
@@ -383,13 +440,13 @@ export function cardHTML(t) {
   const pc  = t.person ? pColor(t.person) : null;
   const personTag = t.person
     ? (pc ? '<span class="tag" style="background:' + pc.bg + ';color:' + pc.text + ';">' + esc(t.person) + '</span>' : '')
-    : selectMode || t.done ? '<span class="tag tag-freq">Anyone</span>'
+    : selectMode || t.done || READONLY ? '<span class="tag tag-freq">Anyone</span>'
     : '<button class="btn-claim" onclick="window.claimTask(\'' + jsq(t.id) + '\')">Claim</button>';
   const skipped = isSkipped(t);
   const waiting = !t.done && t.checkPending;
   const dueTag = waiting ? '<span class="tag tag-soon">⏳ Waiting for parent check</span>'
                : skipped ? '<span class="tag tag-ok">' + (localDateStr(new Date(t.skippedAt)) === localDateStr(new Date()) ? 'Skipped today' : 'Skipped') + '</span>'
-               : s === 'overdue' ? '<span class="tag tag-overdue">Overdue</span>'
+               : s === 'overdue' ? '<span class="tag tag-overdue">Overdue</span>' + (lateLabel(t) ? '<span class="tag tag-overdue late-label">' + esc(lateLabel(t)) + '</span>' : '')
                : s === 'soon'    ? '<span class="tag tag-soon">Due soon</span>'
                : s === 'ok'      ? '<span class="tag tag-ok">On track</span>'
                : s === 'done' && t.lastDone ? '<span class="tag tag-ok">Done ' + doneAgoLabel(t.lastDone) + '</span>' : '';
@@ -398,9 +455,13 @@ export function cardHTML(t) {
   const freqTag = t.freq === 'once'
     ? '<span class="tag tag-freq">📅 ' + esc(t.dueDate || 'One-off') + '</span>'
     : '<span class="tag tag-freq">' + esc(freqLabel(t)) + '</span>';
-  const n = taskPoints(t) * activeMultiplier();
-  const ptsTag = t.done ? '' : '<span class="tag tag-freq tag-pts" aria-label="worth ' + n + ' point' + (n === 1 ? '' : 's') + '">+' + n + ' pts</span>';
+  const bonus = t.done ? 0 : bonusFor(t);
+  const n = taskPoints(t) * activeMultiplier() + bonus;
+  const ptsTag = t.done ? '' : '<span class="tag tag-freq tag-pts" aria-label="worth ' + n + ' point' + (n === 1 ? '' : 's') + '">+' + n + ' pts</span>' + (bonus ? '<span class="tag tag-soon">⭐ +' + bonus + ' today</span>' : '');
+  const minTag = minutesLabel(t) ? '<span class="tag tag-freq">' + esc(minutesLabel(t)) + '</span>' : '';
   const timeTag = validTime(t.dueTime) ? '<span class="tag tag-freq">⏰ ' + esc(t.dueTime) + '</span>' : '';
+  const offTag = isOffNow(t) ? '<span class="tag tag-freq">💤 Off until ' + esc(parseLocalDate(t.offUntil).toLocaleDateString([], { day: 'numeric', month: 'short' })) + '</span>' : '';
+  const todTag = timeOfDayLabel(t.timeOfDay) ? '<span class="tag tag-freq">🕒 ' + esc(timeOfDayLabel(t.timeOfDay)) + '</span>' : '';
   const checkTag = t.needsCheck ? '<span class="tag tag-freq">✓ Parent check</span>' : '';
   const approveBtns = waiting && !READONLY && !selectMode && _isAdmin()
     ? '<div class="check-actions"><span>' + esc(t.checkPending.by) + ' is waiting</span>' +
@@ -443,9 +504,13 @@ export function cardHTML(t) {
   const isSelected = selectMode && selectedIds.has(t.id);
   const cardClass  = 'task-card ' + s + (isSelected ? ' selected' : '');
   const cardClick  = selectMode ? ' onclick="window.toggleSelect(\'' + jsq(t.id) + '\')"' : '';
-  const checkEl    = selectMode
+  const tickSvg    = '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><polyline points="2,6 5,9 10,3" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const checkEl    = READONLY
+    ? '<span role="img" aria-label="' + esc(t.name) + (t.done ? ' (done)' : ' (not done)') + '" class="check' + (t.done ? ' checked' : '') + '">' + tickSvg + '</span>'
+    : selectMode
     ? '<button type="button" role="checkbox" aria-checked="' + isSelected + '" aria-label="Select ' + esc(t.name) + '" class="sel-box" onclick="event.stopPropagation();window.toggleSelect(\'' + jsq(t.id) + '\')"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true" style="display:' + (isSelected ? 'block' : 'none') + '"><polyline points="2,6 5,9 10,3" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'
-    : '<button type="button" role="checkbox" aria-checked="' + !!t.done + '" aria-label="' + esc(t.name) + '" class="check' + (t.done ? ' checked' : '') + '" onclick="window.toggleTask(\'' + jsq(t.id) + '\')">' +
+    : '<button type="button" role="checkbox" aria-checked="' + !!t.done + '" aria-label="' + esc(t.name) + '" class="check' + (t.done ? ' checked' : '') + '"' +
+      (isOffNow(t) && !t.done ? ' disabled title="Switched off"' : ' onclick="window.toggleTask(\'' + jsq(t.id) + '\')"') + '>' +
         '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><polyline points="2,6 5,9 10,3" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
       '</button>';
 
@@ -453,10 +518,10 @@ export function cardHTML(t) {
     '<div class="card-main">' +
       checkEl +
       '<div class="card-info">' +
-        '<span class="task-name">' + esc(t.name) + subsBadge + '</span>' +
+        '<span class="task-name">' + esc(iconPrefix(t)) + esc(t.name) + subsBadge + '</span>' +
         notesLine + sentBack +
       '</div>' +
-      '<div class="task-meta">' + dueTag + diffTag + ptsTag + freqTag + timeTag + rotationTag(t, getMembers()) + syncTagHTML(t.id) + checkTag + catTag + personTag + '</div>' +
+      '<div class="task-meta">' + dueTag + diffTag + ptsTag + minTag + freqTag + streakTag(t) + timeTag + todTag + offTag + rotationTag(t, getMembers()) + syncTagHTML(t.id) + checkTag + catTag + personTag + '</div>' +
       chevronBtn +
       // In select mode a card tap only toggles selection: no per-card action buttons (#167)
       (selectMode ? '' :
@@ -467,6 +532,7 @@ export function cardHTML(t) {
       (t.freq !== 'once' && !t.done
         ? '<button class="edit-btn skip-btn" aria-label="Skip ' + esc(t.name) + ' this time" title="Skip this time" onclick="event.stopPropagation();window.skipTask(\'' + jsq(t.id) + '\')">⏭</button>'
         : '') +
+      (canOfferSwap(t, _currentMember()) ? '<button class="swap-btn" aria-label="Offer ' + esc(t.name) + ' to a sibling" title="Offer swap" onclick="event.stopPropagation();window.openSwap(\'' + jsq(t.id) + '\')">🔄</button>' : '') +
       '<button class="edit-btn" onclick="window.editTask(\'' + jsq(t.id) + '\')" title="Edit">✎</button>' +
       '<button class="del" onclick="window.deleteTask(\'' + jsq(t.id) + '\')" title="Remove">×</button>'
       ) +
