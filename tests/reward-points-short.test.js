@@ -36,18 +36,25 @@ describe('"N more points" on rewards a member cannot afford yet (#439)', () => {
   });
 });
 
-describe('rendered Rewards panel on the read-only TV (#439)', () => {
-  it('renderRewards never adds the label when READONLY', async () => {
+describe('rendered Rewards panel (#439)', () => {
+  async function renderAs(readonly) {
     vi.resetModules();
-    vi.doMock('../src/config.js', async orig => ({ ...(await orig()), READONLY: true }));
+    vi.doMock('../src/config.js', async orig => ({ ...(await orig()), READONLY: readonly }));
     const st = (await import('../src/state.js')).state;
     const R = await import('../src/rewards.js');
     st.members = { Bo: { name: 'Bo', role: 'member', points: 0 } };
     st.rewards = rewards; st.redemptions = {};
-    document.body.innerHTML = '<div id="rewards-list"></div><div id="rewards-pending"></div>';
-    R.initRewards?.(() => false, () => 'Bo');
-    R.renderRewards();
-    expect(document.getElementById('rewards-list').innerHTML).toContain('Movie night');
-    expect(document.getElementById('rewards-list').innerHTML).not.toContain('more point');
+    document.body.innerHTML = '<div id="rewards-modal" class="hidden"></div><div id="rewards-list"></div><div id="rewards-pending"></div>';
+    R.openRewards(() => false, () => 'Bo');
+    return document.getElementById('rewards-list').innerHTML;
+  }
+  it('shows the label for a signed-in member (control: the render path reaches the label)', async () => {
+    const html = await renderAs(false);
+    expect(rowOf(html, 'Movie night')).toContain('30 more points');
+  });
+  it('renderRewards never adds the label when READONLY, even with a signed-in member', async () => {
+    const html = await renderAs(true);
+    expect(html).toContain('Movie night');
+    expect(html).not.toContain('more point');
   });
 });
