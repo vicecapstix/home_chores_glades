@@ -89,6 +89,7 @@ body[data-readonly] #btn-admin, body[data-readonly] #btn-switch-user, body[data-
 body[data-readonly] #filters,
 body[data-readonly] #chore-search { display: none !important; }
 #tv-clock, #tv-strip, #tv-tomorrow { display: none; }
+#tv-next { display: none; }
 
 /* HEADER */
 header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 1.25rem var(--space-xl); display: flex; align-items: center; gap: var(--space-lg); flex-wrap: wrap; }
@@ -559,6 +560,8 @@ body.tv-night::after { content: ''; position: fixed; inset: 0; background: rgba(
   body.tv #tv-clock { display: flex; flex-direction: column; margin-left: auto; text-align: right; }
   body.tv .tv-time { font-family: 'DM Serif Display', serif; font-size: 3rem; line-height: 1; }
   body.tv .tv-date { font-size: 1.1rem; color: var(--muted); }
+  body.tv #tv-next:not(:empty) { display: block; width: 100%; order: 9; font-size: 1.3rem; }
+  body.tv .tv-next-label { color: var(--muted); }
   body.tv #tv-strip { display: flex; flex-wrap: wrap; gap: var(--space-sm); width: 100%; order: 10; }
   body.tv #tv-tomorrow:not(:empty) { display: block; width: 100%; order: 11; }
   body.tv .tv-tom-title { font-size: 1.2rem; margin: 0 0 var(--space-sm); }

@@ -2,7 +2,7 @@
 import { state, getMembers, memberColor } from './state.js';
 import { PCOLS, READONLY, TV_CYCLE } from './config.js';
 import { owedHTML } from './pocketmoney.js';
-import { awayText, esc, avatarPrefix, currentWeekPoints, currentStreak, freezeTag, lastWeekChampion, goalHTML, weekPlan, localDateStr, DAY_NAMES } from './utils.js';
+import { awayText, esc, avatarPrefix, currentWeekPoints, currentStreak, freezeTag, lastWeekChampion, goalHTML, weekPlan, localDateStr, DAY_NAMES, validTime, dueStatus, daysLate } from './utils.js';
 
 export function applyTvMode(readonly, body = document.body) {
   body.classList.toggle('tv', !!readonly);
@@ -164,4 +164,37 @@ export function initTvMode() {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') requestWakeLock();
   });
+}
+
+// ── TV "Next up" strip (#438): the earliest not-done chore with a dueTime still to come today ─────
+// Display only: built from synced state, no Firebase access, nothing stored. dueStatus already
+// excludes done / skipped / paused / switched-off / away / waiting-for-check chores.
+const hhmm = v => v.split(':').map(Number);
+export function nextUpTask(tasks = state.tasks, now = Date.now()) {
+  const d = new Date(now), nowMin = d.getHours() * 60 + d.getMinutes();
+  let best = null;
+  for (const t of Object.values(tasks || {})) {
+    if (!t || t.done || !validTime(t.dueTime)) continue;
+    const [h, m] = hhmm(t.dueTime), min = h * 60 + m;
+    if (min <= nowMin || (best && min >= best.min)) continue;
+    // Due today at its time: judged at that moment it is overdue by 0 days (dueStatus also covers pause/away/off/skip/check).
+    const dueAt = new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m).getTime();
+    if (dueStatus(t, dueAt) === 'overdue' && daysLate(t, dueAt) === 0) best = { task: t, min };
+  }
+  return best && { task: best.task, minutes: best.min - nowMin };
+}
+export function tvNextHTML(tasks = state.tasks, now = Date.now()) {
+  const n = nextUpTask(tasks, now);
+  if (!n) return '';
+  const [h, m] = hhmm(n.task.dueTime), left = n.minutes;
+  const who = n.task.person ? avatarPrefix(state.members[n.task.person]) + n.task.person : 'Anyone';
+  return '<span class="tv-next-label">Next up</span> <b>' + ((h % 12) || 12) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' am' : ' pm') + '</b> · ' +
+    esc(n.task.icon || '') + esc(n.task.name) + ' · ' + esc(who) + ' · in ' + (left < 60 ? left + ' min' : Math.floor(left / 60) + ' h' + (left % 60 ? ' ' + (left % 60) + ' min' : ''));
+}
+export function renderTvNext(now = Date.now()) {
+  if (!READONLY) return;
+  const el = document.getElementById('tv-next');
+  if (!el) return;
+  const html = tvNextHTML(state.tasks, now);
+  if (el.innerHTML !== html) el.innerHTML = html; // the 1-min rollover tick calls this; skip no-op rewrites
 }
