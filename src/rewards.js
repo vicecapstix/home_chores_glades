@@ -65,6 +65,7 @@ export function rewardsHTML(rewards, canEdit, opts = {}) {
       '<span class="reward-name">' + esc(r.name) + '</span>' +
       '<span class="reward-cost">' + esc(String(r.cost)) + ' pts</span>' +
       (r.perWeek ? '<span class="reward-limit">' + (opts.me ? esc(limitText(r, opts.me)) : esc(r.perWeek + ' per week')) + '</span>' : '') +
+      (opts.me && (opts.points || 0) < r.cost ? '<span class="reward-limit reward-short">' + (r.cost - (opts.points || 0)) + ' more point' + (r.cost - (opts.points || 0) === 1 ? '' : 's') + '</span>' : '') +
       (r.stock != null ? '<span class="reward-limit">' + (r.stock < 1 ? 'Sold out' : esc(String(r.stock)) + ' left') + '</span>' : '') +
       (opts.me
         ? '<button class="btn-sm" aria-label="' + (opts.goalId === r.id ? 'Clear goal ' : 'Make goal ') + esc(r.name) + '"' +
