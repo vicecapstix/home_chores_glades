@@ -6,7 +6,7 @@ import { checkOffExpiry } from './seasonal.js';
 import { checkAwayExpiry } from './away.js';
 import { runDueTimeCheck, runMorningCheck } from './notifications.js';
 import { runNudgeNotify } from './nudges.js';
-import { updateTvNight, renderTvTomorrow } from './tv.js';
+import { updateTvNight, renderTvTomorrow, renderTvNext } from './tv.js';
 
 // Local rollover: screens left open keep recomputing resets and due status
 // without waiting for a Firebase snapshot (#88). No reads, no listeners.
@@ -30,6 +30,7 @@ export function startRollover(render, intervalMs = 60000) {
     runNudgeNotify(); // a nudge held back by quiet hours goes out when they end (#436)
     runMorningCheck(); // once-a-day 'N chores today' on this device (#437)
     renderTvTomorrow(); // TV 'Tomorrow' panel appears at 18:00 (#355); no-op off the TV
+    renderTvNext(); // TV 'Next up' countdown (#438); no-op off the TV
     updateTvNight(); // TV night mode boundaries (#315); a no-op class toggle off the TV
     const sig = signature();
     if (sig !== last) { last = sig; render(); }

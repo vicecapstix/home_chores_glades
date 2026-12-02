@@ -2,7 +2,7 @@ import { streakTag } from './chorestreak.js';
 import { state, getMembers } from './state.js';
 import { PCOLS, BADGES, READONLY } from './config.js';
 import { updateAppBadge } from './appbadge.js';
-import { renderTvStrip, renderTvTomorrow } from './tv.js';
+import { renderTvStrip, renderTvTomorrow, renderTvNext } from './tv.js';
 import { renderGoal } from './goal.js';
 import { renderMyDone } from './mydone.js';
 import { renderCheerBanner } from './cheer.js';
@@ -188,6 +188,7 @@ export function render() {
   _renderTasks();
   renderTvStrip();
   renderTvTomorrow();
+  renderTvNext();
   renderSwaps(_currentMember());
   renderNudges(_currentMember());
   renderGoal(Object.values(state.tasks || {}));
