@@ -19,6 +19,7 @@ A real-time chore tracker for families — assign tasks, track progress, earn po
 - **Reward limits** — an optional cap of N requests per week per member, shown as "n/N this week"
 - **To give** — approved rewards wait in a To give list until an admin taps Given ✓
 - **Reward stock** — a reward can have a limited number of copies (1-99); a pending request reserves one, a denied or undone request returns it, and it shows Sold out at zero
+- **Reward days** — a reward can be limited to certain weekdays (e.g. extra screen time on Fri/Sat); on other days it shows "Fri, Sat only" and cannot be requested
 - **Activity history** — recent completions, bonuses, reward requests and refunds, filterable by member
 - **My chores** — filter to the chores assigned to you; reorder with the move up/down buttons
 - **Chore search** — type in the search box to narrow the chore list by name; Esc clears it

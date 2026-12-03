@@ -34,6 +34,31 @@ export function avatarPrefix(m) {
 
 export const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
+// Reward weekdays (#440): number[] 0-6 (Sun=0), deduped and sorted Mon-first. null when the input has an
+// invalid entry; [] when every day or none is picked (= available every day, field omitted).
+export function validRewardDays(v) {
+  if (v == null || v === '') return [];
+  const arr = Array.isArray(v) ? v : Object.values(v);
+  const out = [];
+  for (const x of arr) {
+    const n = typeof x === 'string' && x.trim() !== '' ? Number(x) : x;
+    if (!Number.isInteger(n) || n < 0 || n > 6) return null;
+    if (!out.includes(n)) out.push(n);
+  }
+  out.sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
+  return out.length === 7 ? [] : out;
+}
+// True when the reward can be requested on the local day of `now` (no `days` = every day).
+export function rewardOpenOn(r, now = new Date()) {
+  const d = validRewardDays(r && r.days);
+  return !d || !d.length || d.includes(now.getDay());
+}
+// 'Fri, Sat only', or '' when the reward has no day limit.
+export function rewardDaysText(r) {
+  const d = validRewardDays(r && r.days);
+  return d && d.length ? d.map(x => DAY_NAMES[x]).join(', ') + ' only' : '';
+}
+
 // Start (local midnight, ms) of the most recent selected weekday that has begun (today or earlier), or null.
 export function prevScheduledStart(days, now = Date.now(), sched = null) {
   const sel = (days || []).map(Number).filter(d => d >= 0 && d <= 6);
