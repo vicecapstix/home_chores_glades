@@ -99,9 +99,10 @@ import { downloadWeekIcs } from './weekics.js';
 import { openToCheck } from './tocheck.js';
 import { requestReward, decideRequest, markGiven } from './redemptions.js';
 import { submitClaim, decideClaim } from './claims.js';
+import { suggestIdea, dismissIdea } from './rewardideas.js';
 import { acceptSwap, declineSwap, openSwapPicker, submitSwapPicker } from './swaps.js';
 import { sendNudge, dismissNudge } from './nudges.js';
-import { rewardsHTML, openRewards, saveReward, editReward, deleteReward, cancelRewardEdit, refreshRewards, setGoalFor, pickGoalTarget } from './rewards.js';
+import { rewardsHTML, openRewards, saveReward, editReward, addFromIdea, deleteReward, cancelRewardEdit, refreshRewards, setGoalFor, pickGoalTarget } from './rewards.js';
 registerServiceWorker().then(reg => watchForUpdates({ // new version (#312): TV reloads itself when idle, phones get a banner
   reg,
   onUpdate: tag => READONLY
@@ -162,6 +163,7 @@ initCardArrowNav();
       claims: val.claims || {},
       swaps: val.swaps || {},
       nudges: val.nudges || {},
+      rewardIdeas: val.rewardIdeas || {},
       pause: val.pause || null,
       teamGoal: val.teamGoal || null,
       doublePoints: val.doublePoints || null,
@@ -473,6 +475,12 @@ window.submitClaim       = async  () => {
 };
 window.approveClaim      = async id => { await decideClaim(id, 'approved', document.getElementById('claim-pts-' + id)?.value, _isAdmin, _currentMember); refreshRewards(_isAdmin); };
 window.denyClaim         = async id => { await decideClaim(id, 'denied', undefined, _isAdmin, _currentMember); refreshRewards(_isAdmin); };
+window.suggestIdea       = async  () => {
+  const n = document.getElementById('idea-name'), t = document.getElementById('idea-note');
+  if (await suggestIdea(n.value, t.value, _currentMember)) { n.value = ''; t.value = ''; refreshRewards(_isAdmin); }
+};
+window.dismissIdea       = async id => { if (await dismissIdea(id, _isAdmin)) refreshRewards(_isAdmin); };
+window.addIdeaAsReward   = id     => addFromIdea(id, _isAdmin);
 window.saveReward        = ()     => saveReward(_isAdmin);
 window.editReward        = id     => editReward(id, _isAdmin);
 window.deleteReward      = id     => deleteReward(id, _isAdmin);

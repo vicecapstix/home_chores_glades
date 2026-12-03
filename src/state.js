@@ -14,6 +14,7 @@ export const state = {
   claims:    {}, // pending extra-job claims (#224)
   swaps:     {}, // open chore-swap offers (#228)
   nudges:    {}, // open parent nudges (#436)
+  rewardIdeas: {}, // member reward suggestions (#441)
   pause:     null,
   teamGoal:  null, // { points, reward } weekly family goal (#174)
   doublePoints: null, // { date, mult } double-points day (#225)
@@ -61,6 +62,7 @@ export function applySnapshot(val) {
   state.claims = val.claims || {};
   state.swaps = val.swaps || {};
   state.nudges = val.nudges || {};
+  state.rewardIdeas = val.rewardIdeas || {};
   state.pause = val.pause && val.pause.until ? val.pause : null;
   setAwayMembers(state.members);
   state.teamGoal = val.teamGoal && val.teamGoal.points ? val.teamGoal : null;
