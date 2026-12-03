@@ -103,7 +103,7 @@ export function renderRewards() {
   list.innerHTML = rewardsHTML(state.rewards, canEdit, self ? { me, points: self.points || 0, goalId: member ? member.goalRewardId : '' } : {});
   const pend = document.getElementById('rewards-pending');
   if (pend) {
-    const mine = pendingFor(me);
+    const mine = me ? pendingFor(me) : []; // '' means everyone to pendingFor, so never ask with no member (#432)
     const all = pendingFor('');
     pend.innerHTML = READONLY ? '' :
       (member ? '<div class="reward-pts">' + (target === me ? 'Your' : esc(target) + "'s") + ' points: ' + esc(String(member.points || 0)) + '</div>' + goalHTML(member, state.rewards) : '') +
