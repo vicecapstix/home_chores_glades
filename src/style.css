@@ -389,6 +389,9 @@ body[data-readonly] .wk-day h3 { font-size: 1.3rem; }
 .reward-limit { font-size: 0.75rem; opacity: 0.8; white-space: nowrap; }
 .rewards-admin #reward-icon { width: 56px; text-align: center; }
 body[data-role="member"] .rewards-admin { display: none !important; }
+.reward-days { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 4px 10px; border: 0; margin: 0; padding: 0; font-size: 0.8rem; }
+.reward-days legend { padding: 0; margin-bottom: 2px; color: var(--muted, inherit); }
+.reward-days label { display: inline-flex; align-items: center; gap: 3px; min-height: 32px; }
 .rewards-admin.hidden, #reward-cancel.hidden { display: none; }
 
 /* ADMIN BUTTON (visible only for admins) */
