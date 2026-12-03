@@ -3,7 +3,7 @@ import { READONLY } from './config.js';
 import { patchRoot } from './firebase.js';
 import { showToast } from './ui.js';
 import { openModal } from './modals.js';
-import { esc, jsq, goalHTML } from './utils.js';
+import { esc, jsq, goalHTML, validRewardDays, rewardOpenOn, rewardDaysText } from './utils.js';
 import { setGoal } from './savings.js';
 import { pendingClaims, renderClaims } from './claims.js';
 import { pendingFor, decidedFor, toGive, usedThisWeek } from './redemptions.js';
@@ -21,7 +21,7 @@ let meFn = () => '';
 let goalTarget = '';
 
 // Validate raw form input; returns { reward } or { error }.
-export function validateReward(name, cost, icon, perWeek, stock) {
+export function validateReward(name, cost, icon, perWeek, stock, days) {
   const n = String(name || '').trim().slice(0, MAX_NAME);
   if (!n) return { error: 'Reward needs a name' };
   const c = Number(cost);
@@ -40,6 +40,9 @@ export function validateReward(name, cost, icon, perWeek, stock) {
     if (!Number.isInteger(k) || k < 0 || k > MAX_STOCK) return { error: 'Stock must be 0–' + MAX_STOCK + ' (blank = unlimited)' };
     reward.stock = k;
   }
+  const dv = validRewardDays(days);
+  if (!dv) return { error: 'Days must be Sun–Sat' };
+  if (dv.length) reward.days = dv;
   return { reward };
 }
 
@@ -66,11 +69,12 @@ export function rewardsHTML(rewards, canEdit, opts = {}) {
       '<span class="reward-cost">' + esc(String(r.cost)) + ' pts</span>' +
       (r.perWeek ? '<span class="reward-limit">' + (opts.me ? esc(limitText(r, opts.me)) : esc(r.perWeek + ' per week')) + '</span>' : '') +
       (opts.me && (opts.points || 0) < r.cost ? '<span class="reward-limit reward-short">' + (r.cost - (opts.points || 0)) + ' more point' + (r.cost - (opts.points || 0) === 1 ? '' : 's') + '</span>' : '') +
+      (rewardDaysText(r) ? '<span class="reward-limit">' + esc(rewardDaysText(r)) + '</span>' : '') +
       (r.stock != null ? '<span class="reward-limit">' + (r.stock < 1 ? 'Sold out' : esc(String(r.stock)) + ' left') + '</span>' : '') +
       (opts.me
         ? '<button class="btn-sm" aria-label="' + (opts.goalId === r.id ? 'Clear goal ' : 'Make goal ') + esc(r.name) + '"' +
           ' onclick="window.setGoal(\'' + (opts.goalId === r.id ? '' : jsq(r.id)) + '\')">' + (opts.goalId === r.id ? 'Clear goal' : 'Make this my goal') + '</button>' +
-          '<button class="btn-sm btn-accent" aria-label="Request ' + esc(r.name) + '"' + ((opts.points || 0) < r.cost || atLimit(r, opts.me) || r.stock === 0 ? ' disabled' : '') +
+          '<button class="btn-sm btn-accent" aria-label="Request ' + esc(r.name) + '"' + ((opts.points || 0) < r.cost || atLimit(r, opts.me) || r.stock === 0 || !rewardOpenOn(r) ? ' disabled' : '') +
           ' onclick="window.requestReward(\'' + jsq(r.id) + '\')">' + (r.stock === 0 ? 'Sold out' : atLimit(r, opts.me) ? esc(limitText(r, opts.me)) : 'Request') + '</button>'
         : '') +
       (canEdit
@@ -161,9 +165,15 @@ function field(id) { return document.getElementById(id); }
 export function cancelRewardEdit() {
   editingId = '';
   ['reward-name', 'reward-cost', 'reward-icon', 'reward-perweek', 'reward-stock'].forEach(id => { if (field(id)) field(id).value = ''; });
+  setDayBoxes([]);
   const b = field('reward-save'); if (b) b.textContent = 'Add reward';
   field('reward-cancel')?.classList.add('hidden');
 }
+
+// Weekday tick boxes in the admin form (#440): values are day numbers 0-6.
+const dayBoxes = () => Array.from(document.querySelectorAll('#reward-days input[type=checkbox]'));
+const setDayBoxes = days => { const d = validRewardDays(days) || []; dayBoxes().forEach(b => { b.checked = d.includes(Number(b.value)); }); };
+const pickedDays = () => dayBoxes().filter(b => b.checked).map(b => b.value);
 
 let editingStock = null; // stock shown when Edit was tapped (null = unlimited), so a save only changes stock the admin touched (#390)
 
@@ -178,6 +188,7 @@ export function editReward(id, isAdminFn) {
   field('reward-icon').value = r.icon || '';
   if (field('reward-perweek')) field('reward-perweek').value = r.perWeek || '';
   if (field('reward-stock')) field('reward-stock').value = r.stock != null ? r.stock : '';
+  setDayBoxes(r.days);
   field('reward-save').textContent = 'Save reward';
   field('reward-cancel')?.classList.remove('hidden');
   field('reward-name').focus();
@@ -185,7 +196,7 @@ export function editReward(id, isAdminFn) {
 
 export async function saveReward(isAdminFn) {
   if (READONLY || !isAdminFn()) return;
-  const { reward, error } = validateReward(field('reward-name').value, field('reward-cost').value, field('reward-icon').value, field('reward-perweek')?.value, field('reward-stock')?.value);
+  const { reward, error } = validateReward(field('reward-name').value, field('reward-cost').value, field('reward-icon').value, field('reward-perweek')?.value, field('reward-stock')?.value, pickedDays());
   if (error) { showToast(error); return; }
   if (!state.rewards) state.rewards = {};
   const isEdit = !!editingId && !!state.rewards[editingId];
@@ -205,6 +216,7 @@ export async function saveReward(isAdminFn) {
     update = {};
     ['name', 'cost', 'icon', 'perWeek'].forEach(k => { update['rewards/' + id + '/' + k] = full[k] != null ? full[k] : null; });
     if (stock !== (cur.stock != null ? cur.stock : null)) update['rewards/' + id + '/stock'] = stock;
+    if (String(validRewardDays(cur.days) || []) !== String(full.days || [])) update['rewards/' + id + '/days'] = full.days || null; // only when changed (#440)
   }
   try {
     await patchRoot(update);
