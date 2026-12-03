@@ -6,6 +6,7 @@ import { openModal } from './modals.js';
 import { esc, jsq, goalHTML } from './utils.js';
 import { setGoal } from './savings.js';
 import { pendingClaims, renderClaims } from './claims.js';
+import { renderIdeas } from './rewardideas.js';
 import { pendingFor, decidedFor, toGive, usedThisWeek } from './redemptions.js';
 
 export const MAX_REWARDS = 50;
@@ -16,6 +17,7 @@ export const MAX_STOCK = 99;
 const DEFAULT_ICON = '🎁';
 
 let editingId = '';
+let ideaFrom = ''; // reward idea being turned into a reward; removed with the save (#441)
 let adminFn = () => false;
 let meFn = () => '';
 let goalTarget = '';
@@ -114,6 +116,7 @@ export function renderRewards() {
       (canEdit ? toGiveHTML(toGive()) : '');
   }
   renderClaims(adminFn, me);
+  renderIdeas(adminFn, me);
   document.getElementById('rewards-admin')?.classList.toggle('hidden', !canEdit);
   updateRewardsBadge();
 }
@@ -159,7 +162,7 @@ export function openRewards(isAdminFn, currentMemberFn) {
 function field(id) { return document.getElementById(id); }
 
 export function cancelRewardEdit() {
-  editingId = '';
+  editingId = ''; ideaFrom = '';
   ['reward-name', 'reward-cost', 'reward-icon', 'reward-perweek', 'reward-stock'].forEach(id => { if (field(id)) field(id).value = ''; });
   const b = field('reward-save'); if (b) b.textContent = 'Add reward';
   field('reward-cancel')?.classList.add('hidden');
@@ -171,7 +174,7 @@ export function editReward(id, isAdminFn) {
   if (READONLY || !isAdminFn()) return;
   const r = state.rewards?.[id];
   if (!r) return;
-  editingId = id;
+  editingId = id; ideaFrom = '';
   editingStock = r.stock != null ? r.stock : null;
   field('reward-name').value = r.name;
   field('reward-cost').value = r.cost;
@@ -181,6 +184,17 @@ export function editReward(id, isAdminFn) {
   field('reward-save').textContent = 'Save reward';
   field('reward-cancel')?.classList.remove('hidden');
   field('reward-name').focus();
+}
+
+// Admin: open the new-reward form with a member's idea as the name; the idea is removed when the reward is saved (#441).
+export function addFromIdea(id, isAdminFn) {
+  if (READONLY || !isAdminFn()) return;
+  const idea = state.rewardIdeas?.[id];
+  if (!idea || !field('reward-name')) return;
+  cancelRewardEdit();
+  ideaFrom = id;
+  field('reward-name').value = idea.name;
+  field('reward-cost')?.focus();
 }
 
 export async function saveReward(isAdminFn) {
@@ -206,8 +220,11 @@ export async function saveReward(isAdminFn) {
     ['name', 'cost', 'icon', 'perWeek'].forEach(k => { update['rewards/' + id + '/' + k] = full[k] != null ? full[k] : null; });
     if (stock !== (cur.stock != null ? cur.stock : null)) update['rewards/' + id + '/stock'] = stock;
   }
+  const fromIdea = !isEdit && ideaFrom && state.rewardIdeas?.[ideaFrom] ? ideaFrom : '';
+  if (fromIdea) update['rewardIdeas/' + fromIdea] = null;
   try {
     await patchRoot(update);
+    if (fromIdea) delete state.rewardIdeas[fromIdea];
     state.rewards[id] = full;
     cancelRewardEdit();
     renderRewards();

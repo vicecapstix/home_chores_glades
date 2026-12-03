@@ -203,6 +203,14 @@
       <input type="number" id="claim-points" placeholder="Pts" min="1" max="20" inputmode="numeric" />
       <button type="submit" class="btn-sm btn-accent">Ask for points</button>
     </form>
+    <div id="ideas-section" aria-live="polite"></div>
+    <form id="idea-form" class="claim-form hidden" onsubmit="event.preventDefault();window.suggestIdea()">
+      <label for="idea-name" class="sr-only">A reward you would like</label>
+      <input type="text" id="idea-name" placeholder="A reward I'd like…" maxlength="40" />
+      <label for="idea-note" class="sr-only">Why or details (optional)</label>
+      <input type="text" id="idea-note" placeholder="Why? (optional)" maxlength="100" />
+      <button type="submit" class="btn-sm btn-accent">Suggest</button>
+    </form>
     <form id="rewards-admin" class="rewards-admin hidden" onsubmit="event.preventDefault();window.saveReward()">
       <label for="reward-name" class="sr-only">Reward name</label>
       <input type="text" id="reward-name" placeholder="Reward name…" maxlength="40" />

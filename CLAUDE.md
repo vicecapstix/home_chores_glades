@@ -59,6 +59,7 @@ src/
   swaps.js         — chore swaps: offer own pending chore to a sibling, accept/decline, 24 h expiry (state/swaps)
   nudges.js        — parent nudge: admin 🔔 on a member's overdue chore, banner + one local notification on their device (state/nudges)
   rewards.js       — rewards catalog UI
+  rewardideas.js   — member reward suggestions: suggest (max 5 open each, 30 total), admin Add (pre-fills the new-reward form) or Dismiss (state/rewardIdeas)
   rollover.js      — local timer so open screens roll over resets/due status
   seasonal.js      — chore "Switch off until" (task.offUntil): checkOffExpiry switches it back on
   away.js          — per-member away mode (members/<name>/awayUntil), expiry + return patch
@@ -123,6 +124,7 @@ Database path: `/state`
   templates: { "tpl<timestamp>": { id, name, tasks: [{name,freq,difficulty, days?, everyWeeks?, intervalDays?, category?, notes?,
                                                      dueTime?, needsCheck?, icon?, pointsOverride?, minutes?, timeOfDay?, subtasks?: [names]}] } }
   rewards:   { "<id>": { id, name, cost, icon, perWeek?, stock? } }  ← stock optional whole 1-99 = copies left (absent = unlimited); a pending request reserves one (transaction on rewards/<id>/stock), deny/undo returns it
+  rewardIdeas: { "ri<timestamp>": { id, member, name, note?, at } }  ← member reward suggestions, max 5 open per member and 30 in total; removed on Dismiss or when the admin saves the reward made from it
   teamGoal:  { points, reward }  ← weekly family goal; progress computed from history
   claims:    { "cl<timestamp>": { id, member, name, points, requestedAt } }  ← pending only, max 20 per member
   swaps:     { "sw<timestamp>": { id, taskId, taskName, from, to, offeredAt, lastDone } }  ← open chore-swap offers, max 50; expire after 24 h or when the chore is done/reset/reassigned
