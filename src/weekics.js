@@ -36,7 +36,7 @@ export function buildWeekIcs(tasks = state.tasks, who = '', now = Date.now()) {
     for (const it of day.items) {
       if (who === ANYONE ? it.person : who && it.person !== who) continue;
       lines.push('BEGIN:VEVENT', 'UID:' + icsEscape(it.id) + '-' + day.date + '@familyflow', 'DTSTAMP:' + utcStamp(now));
-      if (it.dueTime) lines.push('DTSTART:' + compact(day.date) + 'T' + it.dueTime.replace(':', '') + '00', 'DURATION:PT30M');
+      if (it.dueTime) lines.push('DTSTART:' + compact(day.date) + 'T' + it.dueTime.replace(':', '') + '00', 'DURATION:PT' + (it.minutes || 30) + 'M') // it.minutes is already validMinutes() from weekPlan (#434);
       else lines.push('DTSTART;VALUE=DATE:' + compact(day.date), 'DTEND;VALUE=DATE:' + nextDay(day.date));
       lines.push('SUMMARY:' + icsEscape(it.name), 'DESCRIPTION:' + icsEscape('Assigned to ' + (it.person || 'Anyone')), 'END:VEVENT');
     }
