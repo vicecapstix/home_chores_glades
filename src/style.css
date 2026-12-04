@@ -355,6 +355,17 @@ body[data-readonly] .wk-day h3 { font-size: 1.3rem; }
 .prog-fill { display: block; height: 100%; background: var(--accent); }
 .prog-fill.neg { background: var(--muted); }
 .prog-val { font-size: 0.85rem; color: var(--muted); }
+.pcal { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border); }
+.pcal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.pcal-title { font-weight: 600; font-size: 0.95rem; }
+.pcal-nav { min-width: 44px; min-height: 44px; border: 1px solid var(--border); background: transparent; color: inherit; border-radius: 8px; font-size: 1.2rem; cursor: pointer; }
+.pcal-nav:disabled { opacity: 0.35; cursor: default; }
+.pcal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.pcal-dow { text-align: center; font-size: 0.75rem; color: var(--muted); }
+.pcal-day { aspect-ratio: 1; min-height: 36px; border: 1px solid var(--border); background: transparent; color: inherit; border-radius: 8px; font-size: 0.85rem; cursor: pointer; padding: 0; }
+.pcal-day.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.pcal-day.today { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pcal-note { margin-top: 8px; font-size: 0.85rem; color: var(--muted); }
 
 /* REWARDS CATALOG */
 .rewards-card { width: min(480px, 94vw); }
