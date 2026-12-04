@@ -90,6 +90,7 @@ import { saveSnapshot, loadSnapshot, clearSnapshot, setCacheBanner } from './cac
 import { openHistory, setHistoryFilter, historyFilterClick, historyOptChange, initHistory } from './history.js';
 import { cheerClick, hideCheer } from './cheer.js';
 import { openProgress } from './progress.js';
+import { progCalNav, progCalPick } from './progresscal.js';
 import { openFairness } from './fairness.js';
 import { openDataSize } from './datasize.js';
 import { openWeek } from './week.js';
@@ -451,6 +452,8 @@ window.historyOptChange = el     => historyOptChange(el);
 window.openFairness = () => openFairness(_isAdmin);
 window.openDataSize = () => openDataSize(_isAdmin);
 window.openProgress = name => openProgress(name || _currentMember(), _isAdmin, _currentMember);
+window.progCalNav = d => progCalNav(d);
+window.progCalPick = d => progCalPick(d);
 // Week planner (read-only)
 window.openWeek = () => openWeek();
 window.hideMyDone = () => hideMyDone();
