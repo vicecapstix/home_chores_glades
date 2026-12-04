@@ -8,7 +8,7 @@ let _canCheer = () => false;
 export function initHistory(isAdminFn) { _canCheer = () => !READONLY && !!isAdminFn(); }
 let filter = '';
 let choreFilter = '';
-let periodFilter = 'all'; // 'all' | 'this' | 'last'
+let periodFilter = 'all'; // 'all' | 'this' | 'last' | 'month' | 'lastmonth'
 const FILTERED_LIMIT = 500; // a filtered view may exceed the unfiltered 50 (history is capped at 500)
 
 // Newest-first completions, optionally for one member, capped at `limit`.
@@ -35,6 +35,11 @@ export function redemptionEvents(redemptions) {
 // one member, capped at `limit`. Computed from existing data; nothing stored.
 // Local-time [from, to) ms bounds of the Mon-Sun week (#256); null for 'all'.
 export function periodRange(period, now) {
+  if (period === 'month' || period === 'lastmonth') {
+    const n = new Date(now == null ? Date.now() : now);
+    const off = period === 'month' ? 0 : -1;
+    return [new Date(n.getFullYear(), n.getMonth() + off, 1).getTime(), new Date(n.getFullYear(), n.getMonth() + off + 1, 1).getTime()];
+  }
   if (period !== 'this' && period !== 'last') return null;
   const at = (ymd, plus) => { const [y, m, d] = ymd.split('-').map(Number); return new Date(y, m - 1, d + plus).getTime(); };
   const cur = getWeekStart(now);
@@ -117,7 +122,7 @@ export function renderHistory() {
 export function historyOptChange(el) {
   if (!el) return;
   if (el.id === 'history-chore') choreFilter = el.value || '';
-  else if (el.id === 'history-period') periodFilter = ['this', 'last'].includes(el.value) ? el.value : 'all';
+  else if (el.id === 'history-period') periodFilter = ['this', 'last', 'month', 'lastmonth'].includes(el.value) ? el.value : 'all';
   renderHistory();
 }
 
