@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { choreStreak } from '../src/chorestreak.js';
 
-// Fixed local dates, independent of the 1970 grid: day offsets from 1 Jan 2026.
-const d = n => new Date(2026, 0, 1 + n, 9).getTime();
-const at = n => new Date(2026, 0, 1 + n, 12).getTime();
+// Fixed local dates, independent of the 1970 grid: day offsets from 12 Jan 2026.
+const d = n => new Date(2026, 0, 12 + n, 9).getTime();
+const at = n => new Date(2026, 0, 12 + n, 12).getTime();
 const F = { freq: 'fortnightly' };
 
 describe('choreStreak: fortnightly/interval follow the chore own schedule (#433)', () => {
