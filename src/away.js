@@ -23,7 +23,7 @@ export function computeReturnPatch(member, tasks, endMs, today = localDateStr(ne
   const dur = since ? Math.max(0, endMs - since - overlapMs) : 0;
   if (!dur) return patch;
   const sinceDay = localDateStr(new Date(since));
-  if (member.lastStreakDate && member.lastStreakDate < sinceDay) {
+  if (member.lastStreakDate && member.lastStreakDate <= sinceDay) {
     const d = parseLocal(member.lastStreakDate);
     d.setDate(d.getDate() + Math.round(dur / DAY));
     const shifted = localDateStr(d);
