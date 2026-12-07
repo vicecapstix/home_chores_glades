@@ -69,7 +69,7 @@ export function applySnapshot(val) {
   state.doublePoints = val.doublePoints && val.doublePoints.date ? val.doublePoints : null;
   state.bonusChore = val.bonusChore && val.bonusChore.taskId ? val.bonusChore : null;
   state.pocketMoney = val.pocketMoney && val.pocketMoney.pts ? val.pocketMoney : null;
-  setPauseUntil(state.pause ? state.pause.until : '');
+  setPauseUntil(state.pause ? state.pause.until : '', state.pause ? state.pause.since : 0);
 }
 
 // Migrate legacy members array ["Alice","Bob"] → object format
