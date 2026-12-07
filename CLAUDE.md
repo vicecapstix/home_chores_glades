@@ -35,6 +35,7 @@ src/
   savings.js       — member saving goal: pin a reward, progress bar on chip and TV
   backup.js        — admin JSON backup download
   backupreminder.js — admin banner after 30 days without a backup download on this device; Later = 7 days (localStorage, display only)
+  chorelast.js     — 'Last 10 times' list in the chore edit view: latest completions of one chore by taskId from history (display only)
   chorestreak.js   — per-chore streak tag '🔁 N in a row' on cards and TV: computed at render time from history completions (display only)
   chorefile.js     — admin download/upload of the chore list only (preview, skips duplicates, one multi-path add)
   bonus.js         — admin ± Points: bonus/deduction with history entry + undo
