@@ -7,6 +7,11 @@ import { showToast } from './ui.js';
 
 export const ANYONE = '__anyone';
 
+// Which week the planner shows (#472): 0 = this week, 1 = next week. The .ics download follows it.
+let _weekOffset = 0;
+export const getWeekOffset = () => _weekOffset;
+export const setWeekOffset = n => { _weekOffset = n === 1 ? 1 : 0; };
+
 // RFC 5545 TEXT escaping: backslash, semicolon, comma, newline.
 export const icsEscape = s => String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r\n|\r|\n/g, '\\n');
 
@@ -30,9 +35,9 @@ const nextDay = d => { const [y, m, dd] = d.split('-').map(Number); const n = ne
 const utcStamp = now => new Date(now).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 
 // who: '' = everyone, ANYONE = unassigned chores, else a member name.
-export function buildWeekIcs(tasks = state.tasks, who = '', now = Date.now()) {
+export function buildWeekIcs(tasks = state.tasks, who = '', now = Date.now(), offset = 0) {
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//FamilyFlow//This week//EN', 'CALSCALE:GREGORIAN'];
-  for (const day of weekPlan(tasks, now)) {
+  for (const day of weekPlan(tasks, now, offset)) {
     for (const it of day.items) {
       if (who === ANYONE ? it.person : who && it.person !== who) continue;
       lines.push('BEGIN:VEVENT', 'UID:' + icsEscape(it.id) + '-' + day.date + '@familyflow', 'DTSTAMP:' + utcStamp(now));
@@ -48,9 +53,9 @@ export function buildWeekIcs(tasks = state.tasks, who = '', now = Date.now()) {
 export function downloadWeekIcs(who = document.getElementById('week-ics-who')?.value || '') {
   if (READONLY) return;
   try {
-    const url = URL.createObjectURL(new Blob([buildWeekIcs(state.tasks, who)], { type: 'text/calendar;charset=utf-8' }));
+    const url = URL.createObjectURL(new Blob([buildWeekIcs(state.tasks, who, Date.now(), _weekOffset)], { type: 'text/calendar;charset=utf-8' }));
     const a = document.createElement('a');
-    a.href = url; a.download = 'familyflow-this-week.ics';
+    a.href = url; a.download = _weekOffset ? 'familyflow-next-week.ics' : 'familyflow-this-week.ics';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   } catch (err) { showToast('Could not create the calendar file'); }

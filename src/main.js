@@ -93,7 +93,7 @@ import { openProgress } from './progress.js';
 import { progCalNav, progCalPick } from './progresscal.js';
 import { openFairness } from './fairness.js';
 import { openDataSize } from './datasize.js';
-import { openWeek } from './week.js';
+import { openWeek, stepWeek } from './week.js';
 import { hideMyDone } from './mydone.js';
 import { dismissBackupReminder } from './backupreminder.js';
 import { downloadWeekIcs } from './weekics.js';
@@ -456,6 +456,7 @@ window.progCalNav = d => progCalNav(d);
 window.progCalPick = d => progCalPick(d);
 // Week planner (read-only)
 window.openWeek = () => openWeek();
+window.stepWeek = d => stepWeek(d);
 window.hideMyDone = () => hideMyDone();
 window.downloadWeekIcs = () => downloadWeekIcs();
 window.openSwap = id => openSwapPicker(id, _currentMember);

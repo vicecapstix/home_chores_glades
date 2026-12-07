@@ -45,7 +45,7 @@ A real-time chore tracker for families — assign tasks, track progress, earn po
 - **Saving goal** — a member pins a reward to save towards; a progress bar shows on their chip and the TV
 - **Family goal** — a shared weekly points target with a reward, shown as a progress bar
 - **Bonus chore** — an admin picks one chore and +1 to +20 extra points for today only; it shows as a tag on the card and the TV, and ends by itself after that day
-- **This week / My progress** — a Mon–Sun planner of what's due, and each member's last 4 weeks of points
+- **This week / My progress** — a Mon–Sun planner of what's due (‹ › also shows next week, projected from today), and each member's last 4 weeks of points
 - **Calendar download** — the This week planner can download a member's chores as an `.ics` calendar file (built in the browser, nothing is sent anywhere)
 - **Pocket money** — admins can set a points-to-cash rate; the amount owed shows on member chips and the TV, and admins can mark it paid (undoable). Display only, points never change
 - **TV tomorrow** — from 18:00 the TV shows a Tomorrow panel with the chores due the next day
