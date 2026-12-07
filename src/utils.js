@@ -195,13 +195,19 @@ export const freezeTag = m => (freezeCount(m) ? ' ❄️' + freezeCount(m) : '')
 
 const dayOffset = (ts, n) => { const d = new Date(ts); d.setDate(d.getDate() + n); return localDateStr(d); };
 
+// #463: true when `last` (a streak day) is on or after the day before the pause started and `nowTs` is inside the pause.
+function pauseBridges(last, nowTs, pauseSince) {
+  return !!(last && pauseSince > 0 && localDateStr(new Date(nowTs)) >= localDateStr(new Date(pauseSince)) && last >= dayOffset(pauseSince, -1));
+}
+
 // Pure: streak and freezes after a completion at `nowTs`.
-export function nextStreak(m, nowTs, paused = false) {
+export function nextStreak(m, nowTs, paused = false, pauseSince = _pausedSince) {
   const today = localDateStr(new Date(nowTs)), last = m.lastStreakDate, old = m.streak || 0;
   let freezes = freezeCount(m), streak;
   if ((last && last > today) || last === today) return { streak: old, freezes };
   if (last === dayOffset(nowTs, -1)) streak = old + 1;
   else if (last === dayOffset(nowTs, -2) && freezes > 0 && !paused && old > 0) { streak = old + 1; freezes--; }
+  else if (paused && old > 0 && pauseBridges(last, nowTs, pauseSince)) streak = old + 1; // the paused days count (#463)
   else streak = 1;
   if (streak > old && streak % FREEZE_EVERY === 0 && freezes < FREEZE_MAX) freezes++;
   return { streak, freezes };
@@ -213,6 +219,7 @@ export function currentStreak(m, now = Date.now()) {
   if (!m || !m.streak || !m.lastStreakDate) return 0;
   const last = m.lastStreakDate;
   if (last === localDateStr(new Date(now)) || last === dayOffset(now, -1)) return m.streak;
+  if (isPausedNow(now) && pauseBridges(last, now, _pausedSince)) return m.streak; // frozen during a pause (#463)
   return last === dayOffset(now, -2) && freezeCount(m) > 0 && !isPausedNow(now) ? m.streak : 0;
 }
 
@@ -333,8 +340,8 @@ function atTime(dateStr, hhmm) {
 }
 
 // With a dueTime the deadline is a moment: overdue from then on, due soon in the 24h before.
-let _pausedUntil = '';
-export function setPauseUntil(d) { _pausedUntil = d || ''; }
+let _pausedUntil = '', _pausedSince = 0;
+export function setPauseUntil(d, since) { _pausedUntil = d || ''; _pausedSince = d && Number(since) > 0 ? Number(since) : 0; }
 export function isPausedNow(now = Date.now()) { return !!_pausedUntil && localDateStr(new Date(now)) <= _pausedUntil; }
 
 // Seasonal chores (#300): task.offUntil (YYYY-MM-DD, inclusive) switches one chore off.
