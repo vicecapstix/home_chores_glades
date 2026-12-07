@@ -521,9 +521,13 @@ export function viewFromSearch(search) {
 // Week planner (#143): Mon..Sun (local) of the week containing `now`, with the chores due each day.
 // Display only. weekdays/daily repeat; weekly, fortnightly, monthly and "every N days" appear once on
 // their next due date (overdue ones sit on today); one-offs on dueDate. Days under a holiday pause are empty.
-export function weekPlan(tasks, now = Date.now()) {
+// `offset` 1 (#472) plans next week from today's state: repeating chores are projected forward assuming each
+// occurrence is done on time; overdue and past one-offs are not shown. Anything but 1 means this week.
+export function weekPlan(tasks, now = Date.now(), offset = 0) {
   const todayStr = localDateStr(new Date(now));
-  const [y, m, d0] = getWeekStart(now).split('-').map(Number);
+  const nextWk = offset === 1;
+  const [y, m, d00] = getWeekStart(now).split('-').map(Number);
+  const d0 = d00 + (nextWk ? 7 : 0);
   const days = [];
   for (let i = 0; i < 7; i++) {
     const dt = new Date(y, m - 1, d0 + i);
@@ -549,6 +553,11 @@ export function weekPlan(tasks, now = Date.now()) {
       due.setDate(due.getDate() + cycleDays(t, t.lastDone));
       let ds = localDateStr(due);
       if (ds < todayStr) ds = todayStr; // overdue: due now
+      if (nextWk) { // next occurrence on or after next Monday, each assumed done on its due date (#472)
+        const cur = parseLocalDate(ds);
+        for (let g = 0; localDateStr(cur) < days[0].date && g < 60; g++) cur.setDate(cur.getDate() + Math.max(1, cycleDays(t, cur.getTime())));
+        ds = localDateStr(cur);
+      }
       const day = days.find(x => x.date === ds);
       if (day && !off(day)) day.items.push(item(day));
     }

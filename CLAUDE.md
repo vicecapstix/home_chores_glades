@@ -53,7 +53,7 @@ src/
   progresscal.js   — month calendar in My progress: days with a completion shaded, ‹ › previous months, tap shows count (history only, display only)
   printchart.js    — admin printable Mon–Sun weekly chart (browser print)
   pwa.js           — service worker registration
-  week.js          — "This week" planner modal (display only)
+  week.js          — "This week" planner modal with ‹ › to look at next week (projected, display only)
   weekics.js       — "Download calendar (.ics)" for the This week planner: built in the browser, no network, no writes
   tocheck.js       — admin "To check" list + header count for parent checks; daily local notification (#239)
   redemptions.js   — reward requests: request, approve/deny, refund
