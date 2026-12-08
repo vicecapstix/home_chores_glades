@@ -5,10 +5,11 @@ vi.mock('../src/firebase.js', () => ({
   writeState: vi.fn().mockResolvedValue(undefined), patchTask: vi.fn().mockResolvedValue(undefined),
   patchMember: vi.fn().mockResolvedValue(undefined), patchRoot: vi.fn().mockResolvedValue(undefined), resetTasks: vi.fn().mockResolvedValue(undefined),
   removeTask: vi.fn(), restoreTask: vi.fn(), patchSubtask: vi.fn().mockResolvedValue(undefined),
+  claimTaskPerson: vi.fn().mockResolvedValue({ ok: true }), 
 }));
 vi.mock('../src/ui.js', () => ({ showToast: vi.fn() }));
 vi.mock('../src/undo.js', () => ({ pushUndo: vi.fn() }));
-import { writeState, patchTask, patchRoot, resetTasks, patchSubtask } from '../src/firebase.js';
+import { writeState, patchTask, patchRoot, resetTasks, patchSubtask, claimTaskPerson } from '../src/firebase.js';
 import { checkTaskResets, claimTask, addSubtask, removeSubtask } from '../src/tasks.js';
 
 // Wednesday 2026-10-14 12:00 local
@@ -60,11 +61,12 @@ describe('checkTaskResets uses one multi-path update', () => {
 });
 
 describe('claim and subtasks use granular writes', () => {
-  it('claimTask patches only person', async () => {
+  it('claimTask writes only person, atomically', async () => {
     state.tasks = { t1: { id: 't1', name: 'T', freq: 'daily', person: '' } };
     await claimTask('t1', () => 'Alice');
     expect(writeState).not.toHaveBeenCalled();
-    expect(patchTask).toHaveBeenCalledWith('t1', { person: 'Alice' });
+    expect(claimTaskPerson).toHaveBeenCalledWith('t1', 'Alice');
+    expect(patchTask).not.toHaveBeenCalled();
   });
 
   it('addSubtask patches a single subtask path', async () => {

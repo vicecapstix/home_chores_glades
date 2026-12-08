@@ -1,6 +1,6 @@
 import { state, getMembers } from './state.js';
 import { READONLY, BADGES, CATEGORIES } from './config.js';
-import { patchPaths, resetTasks, takeCheckPending, adjustMemberPoints, appendHistory, removeHistoryEntry, patchTask, patchMember, patchRoot, removeTask, restoreTask, patchSubtask } from './firebase.js';
+import { patchPaths, resetTasks, takeCheckPending, claimTaskPerson, adjustMemberPoints, appendHistory, removeHistoryEntry, patchTask, patchMember, patchRoot, removeTask, restoreTask, patchSubtask } from './firebase.js';
 import { showToast } from './ui.js';
 import { lastTimesHTML } from './chorelast.js';
 import { pushUndo } from './undo.js';
@@ -576,8 +576,11 @@ export async function claimTask(id, currentMemberFn) {
   if (!t) return;
   if (t.person) { showToast('Already assigned to ' + t.person); return; }
   if (t.done) { showToast('Already done'); return; }
-  state.tasks[id].person = member;
-  try { await patchTask(id, { person: member }); } catch (err) { showToast('Save failed: ' + (err.code || err.message)); }
+  try {
+    const res = await claimTaskPerson(id, member); // atomic: only one device wins (#465)
+    if (!res.ok) { showToast(res.done ? 'Already done' : res.by ? 'Already claimed by ' + res.by : 'Could not claim this chore'); return; }
+    state.tasks[id].person = member;
+  } catch (err) { showToast('Save failed: ' + (err.code || err.message)); }
 }
 
 // ── Skip this occurrence (admin) ──────────────────────────────────────────────
