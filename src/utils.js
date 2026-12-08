@@ -257,6 +257,28 @@ export function weekRecap(history, weekStart) {
     .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
 }
 
+// This local calendar month's points and done-count per member, from history (#473).
+// Bonus/deduction rows count in points only. truncated = the capped history may not reach the start of the month.
+export function monthRecap(history, now = Date.now(), cap = 500) {
+  const d = new Date(now);
+  const start = new Date(d.getFullYear(), d.getMonth(), 1).getTime();
+  const end = new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime();
+  const list = history || [];
+  const by = {};
+  let oldest = Infinity;
+  list.forEach(e => {
+    if (!e) return;
+    if (e.completedAt < oldest) oldest = e.completedAt;
+    if (!e.person || !(e.completedAt >= start && e.completedAt < end)) return;
+    const r = by[e.person] || (by[e.person] = { name: e.person, points: 0, count: 0 });
+    r.points += num(e.points);
+    if (!e.type) r.count++;
+  });
+  const rows = Object.values(by).filter(r => r.points > 0 || r.count > 0)
+    .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
+  return { rows, truncated: list.length >= cap && oldest > start };
+}
+
 // A member's last `n` local weeks (Monday start), oldest first, from history (#149).
 // Bonus/deduction entries count in points only. partial = the capped history may not reach back
 // to the start of that week, so its totals can be incomplete.
