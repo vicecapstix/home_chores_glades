@@ -22,8 +22,8 @@ describe('monthRecap (#473)', () => {
     expect(monthRecap(h).rows).toEqual([{ name: 'A', points: 11, count: 1 }]);
   });
   it('flags truncated only when the capped history may not reach the start of the month', () => {
-    const full = Array.from({ length: 500 }, (_, i) => e('A', at(2026, 10, 2, 8) + i, 1));
-    expect(monthRecap(full, Date.now(), 500).truncated).toBe(false); // oldest entry is inside the month
+    const full = Array.from({ length: 500 }, (_, i) => e('A', at(2026, 9, 30, 8) + i, 1));
+    expect(monthRecap(full, Date.now(), 500).truncated).toBe(false); // history reaches back before the 1st
     const capped = Array.from({ length: 500 }, (_, i) => e('A', at(2026, 10, 10) + i, 1));
     expect(monthRecap(capped, Date.now(), 500).truncated).toBe(true);
     expect(monthRecap(capped.slice(0, 10), Date.now(), 500).truncated).toBe(false);
@@ -34,7 +34,7 @@ describe('leaderboardHTML("month") (#473)', () => {
   it('ranks by month points; equal points share a rank (1, 1, 3)', () => {
     state.history = [e('A', at(2026, 10, 2), 5), e('B', at(2026, 10, 3), 5), e('C', at(2026, 10, 4), 2)];
     const html = leaderboardHTML('month');
-    expect([...html.matchAll(/class="lb-rank">(\d+)</g)].map(m => m[1])).toEqual(['1', '1', '2']);
+    expect([...html.matchAll(/class="lb-rank">(\d+)</g)].map(m => m[1])).toEqual(['1', '1', '3']);
     expect(html).toContain('5 pts');
   });
   it('shows an empty message when nobody has points this month', () => {

@@ -2,7 +2,7 @@ import { state, getMembers, memberColor } from './state.js';
 import { PCOLS, BADGES, CATEGORIES, READONLY } from './config.js';
 import { openModal, closeModal } from './modals.js';
 import { patchPaths } from './firebase.js';
-import { CHORE_ICONS, validTimeOfDay, validEveryWeeks, getWeekStart, esc, num, jsq, avatarPrefix, sha256, initialLastDone, validInterval, validTime, dueStatus, localDateStr, currentStreak, currentWeekPoints, weekRecap, lastWeekChampion, freezeTag, validPoints, validMinutes, payoutList } from './utils.js';
+import { CHORE_ICONS, validTimeOfDay, validEveryWeeks, getWeekStart, esc, num, jsq, avatarPrefix, sha256, initialLastDone, validInterval, validTime, dueStatus, localDateStr, currentStreak, currentWeekPoints, weekRecap, lastWeekChampion, monthRecap, freezeTag, validPoints, validMinutes, payoutList } from './utils.js';
 import { cycleTheme, initTheme } from './theme.js';
 import { isAdmin } from './auth.js';
 
@@ -50,12 +50,10 @@ export function setLbTab(tab, btn) {
   renderLeaderboard();
 }
 
-// "Last week" tab: rows come from history (no new stored data). Ties share a rank.
-export function lastWeekHTML() {
-  const { weekStart, rows, truncated } = lastWeekChampion(state.history);
-  if (!rows.length) return '<div class="empty">No chores were completed last week.</div>';
+// Rows for the history-based tabs (Last week, This month). Ties share a rank.
+function recapRowsHTML(rows) {
   let rank = 0, prev = null;
-  const html = rows.map((r, i) => {
+  return rows.map((r, i) => {
     if (r.points !== prev) rank = i + 1;
     prev = r.points;
     const m = state.members[r.name] || { name: r.name };
@@ -65,17 +63,32 @@ export function lastWeekHTML() {
       '<span class="lb-pts">' + r.points + ' pts</span>' +
       '<span class="lb-streak">' + r.count + ' done</span></div>';
   }).join('');
-  return '<div class="lb-note">Week of ' + esc(weekStart) + '</div>' + html +
+}
+
+// "Last week" tab: rows come from history (no new stored data).
+export function lastWeekHTML() {
+  const { weekStart, rows, truncated } = lastWeekChampion(state.history);
+  if (!rows.length) return '<div class="empty">No chores were completed last week.</div>';
+  return '<div class="lb-note">Week of ' + esc(weekStart) + '</div>' + recapRowsHTML(rows) +
     (truncated ? '<div class="lb-note" role="note">Activity history is capped, so this week may be incomplete.</div>' : '');
+}
+
+// "This month" tab (#473): history only, display only.
+export function thisMonthHTML() {
+  const { rows, truncated } = monthRecap(state.history);
+  if (!rows.length) return '<div class="empty">No chores completed this month yet.</div>';
+  return recapRowsHTML(rows) +
+    (truncated ? '<div class="lb-note" role="note">Activity history is capped, so this month may be incomplete.</div>' : '');
 }
 
 function renderLeaderboard() {
   document.getElementById('lb-list').innerHTML = leaderboardHTML(lbTab);
 }
 
-// Rows for a leaderboard tab ('alltime' | 'week' | 'lastweek'); also used by the TV cycle (#148).
+// Rows for a leaderboard tab ('alltime' | 'week' | 'lastweek' | 'month'); the TV cycle (#148) uses week and lastweek only.
 export function leaderboardHTML(tab) {
   if (tab === 'lastweek') return lastWeekHTML();
+  if (tab === 'month') return thisMonthHTML();
   const sorted = Object.values(state.members).slice().sort((a, b) => {
     const va = tab === 'week' ? currentWeekPoints(a) : num(a.points);
     const vb = tab === 'week' ? currentWeekPoints(b) : num(b.points);
