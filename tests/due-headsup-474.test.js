@@ -90,7 +90,7 @@ describe('heads-up notification (#474)', () => {
     setPauseUntil('2026-10-20', at(7));
     await runHeadsUpCheck(at(8, 50)); expect(N).not.toHaveBeenCalled();
     setPauseUntil('');
-    setAwayMembers({ Bo: { awayUntil: '2026-10-20' } });
+    setAwayMembers({ Bo: { name: 'Bo', awayUntil: '2026-10-20' } });
     await runHeadsUpCheck(at(8, 50)); expect(N).not.toHaveBeenCalled();
   });
   it('never looks across midnight: 23:55 with a chore due 00:10 tomorrow stays silent', async () => {
