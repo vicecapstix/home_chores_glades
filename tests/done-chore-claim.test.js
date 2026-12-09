@@ -6,10 +6,11 @@ vi.mock('../src/firebase.js', () => ({
   patchMember: vi.fn().mockResolvedValue(undefined), patchRoot: vi.fn().mockResolvedValue(undefined),
   removeTask: vi.fn(), restoreTask: vi.fn(), patchSubtask: vi.fn().mockResolvedValue(undefined),
   adjustMemberPoints: vi.fn().mockResolvedValue({ ok: true }),
+  claimTaskPerson: vi.fn().mockResolvedValue({ ok: true }), 
 }));
 vi.mock('../src/ui.js', () => ({ showToast: vi.fn() }));
 vi.mock('../src/undo.js', () => ({ pushUndo: vi.fn() }));
-import { patchTask, adjustMemberPoints } from '../src/firebase.js';
+import { patchTask, adjustMemberPoints, claimTaskPerson } from '../src/firebase.js';
 import { showToast } from '../src/ui.js';
 import { toggleTask, claimTask } from '../src/tasks.js';
 import { cardHTML } from '../src/render.js';
@@ -42,7 +43,7 @@ describe('done chores cannot be claimed (#246)', () => {
   });
   it('claimTask still works on an open chore', async () => {
     await claimTask('open', as('Cy'));
-    expect(patchTask).toHaveBeenCalledWith('open', { person: 'Cy' });
+    expect(claimTaskPerson).toHaveBeenCalledWith('open', 'Cy');
   });
 });
 

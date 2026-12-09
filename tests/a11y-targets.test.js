@@ -125,7 +125,7 @@ describe('tab pills expose state (#36)', () => {
   it('static leaderboard/stats tabs start with aria-pressed', () => {
     const html = read('index.html');
     const tabs = [...html.matchAll(/<button class="lb-tab[^>]*>/g)].map(m => m[0]);
-    expect(tabs.length).toBe(6);
+    expect(tabs.length).toBe(7);
     tabs.forEach(t => expect(t).toMatch(/aria-pressed="(true|false)"/));
   });
   it('setLbTab / setStatsTab move aria-pressed', () => {
