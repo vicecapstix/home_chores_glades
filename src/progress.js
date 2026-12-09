@@ -2,6 +2,7 @@
 import { state } from './state.js';
 import { openModal } from './modals.js';
 import { esc, memberWeeks } from './utils.js';
+import { renderProgressCal } from './progresscal.js';
 
 function weekName(ws) {
   const [y, m, d] = ws.split('-').map(Number);
@@ -28,5 +29,6 @@ export function openProgress(name, isAdminFn, currentMemberFn) {
   if (!name || (name !== me && !isAdminFn())) return;
   document.getElementById('progress-title').textContent = '📈 Progress — ' + name;
   document.getElementById('progress-list').innerHTML = progressHTML(state.history, name);
+  renderProgressCal(name, 0);
   openModal('progress-modal');
 }

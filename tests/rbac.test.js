@@ -7,6 +7,7 @@ vi.mock('../src/firebase.js', () => ({
   writeState: vi.fn().mockResolvedValue(undefined), patchTask: vi.fn().mockResolvedValue(undefined),
   patchMember: vi.fn().mockResolvedValue(undefined), patchRoot: vi.fn().mockResolvedValue(undefined),
   removeTask: vi.fn().mockResolvedValue(undefined), restoreTask: vi.fn().mockResolvedValue(undefined),
+  claimTaskPerson: vi.fn().mockResolvedValue({ ok: true }), 
   patchSubtask: vi.fn().mockResolvedValue(undefined), patchPaths: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock('../src/ui.js', () => ({ showToast: vi.fn(), pColor: vi.fn() }));
