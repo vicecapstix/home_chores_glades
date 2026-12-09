@@ -8,6 +8,7 @@ import { renderHistory } from './history.js';
 
 const KEY = 'ff_cheer_seen:';
 const SEEN_MAX = 50;
+let shownFor = null; // member the banner was last shown for (#431)
 const keyOf = e => e.completedAt + '|' + (e.taskId || '');
 
 function readSeen(me) {
@@ -48,7 +49,8 @@ export function renderCheerBanner(history, me) {
   const seen = readSeen(me);
   const fresh = (history || []).filter(e => e && !e.type && e.person === me && e.cheer && e.cheer !== me && !seen.includes(keyOf(e)))
     .sort((a, b) => b.completedAt - a.completedAt);
-  if (!fresh.length) return;
+  if (!fresh.length) { if (shownFor !== me) hideCheer(); return; }
+  shownFor = me;
   writeSeen(me, seen.concat(fresh.map(keyOf)));
   if (!el) return;
   const e = fresh[0];

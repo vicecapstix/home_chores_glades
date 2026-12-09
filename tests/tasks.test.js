@@ -12,6 +12,7 @@ vi.mock('../src/firebase.js', () => ({
   patchSubtask:  vi.fn().mockResolvedValue(undefined),
   adjustMemberPoints: vi.fn().mockResolvedValue({ ok: true }),
   appendHistory: vi.fn().mockResolvedValue({ ok: true }),
+  claimTaskPerson: vi.fn().mockResolvedValue({ ok: true }), 
 }));
 
 vi.mock('../src/ui.js', () => ({
@@ -22,7 +23,7 @@ vi.mock('../src/undo.js', () => ({
   pushUndo: vi.fn(),
 }));
 
-import { adjustMemberPoints, appendHistory, writeState, patchTask, patchMember, patchRoot, resetTasks, removeTask } from '../src/firebase.js';
+import { adjustMemberPoints, appendHistory, writeState, patchTask, patchMember, patchRoot, resetTasks, removeTask, claimTaskPerson } from '../src/firebase.js';
 import { showToast } from '../src/ui.js';
 import { pushUndo } from '../src/undo.js';
 
@@ -241,7 +242,7 @@ describe('claimTask', () => {
   it('assigns the current member as the task owner', async () => {
     state.tasks.t1 = makeTask({ person: '' });
     await claimTask('t1', asAlice);
-    expect(patchTask).toHaveBeenCalledWith('t1', { person: 'Alice' });
+    expect(claimTaskPerson).toHaveBeenCalledWith('t1', 'Alice');
     expect(state.tasks.t1.person).toBe('Alice');
   });
   it('shows a toast and does not write when no member is logged in', async () => {
