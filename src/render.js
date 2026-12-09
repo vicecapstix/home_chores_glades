@@ -2,7 +2,7 @@ import { streakTag } from './chorestreak.js';
 import { state, getMembers } from './state.js';
 import { PCOLS, BADGES, READONLY } from './config.js';
 import { updateAppBadge } from './appbadge.js';
-import { renderTvStrip, renderTvTomorrow, tvMember, tvMemberTasks } from './tv.js';
+import { renderTvStrip, renderTvTomorrow, renderTvNext, tvMember, tvMemberTasks } from './tv.js';
 import { renderGoal } from './goal.js';
 import { renderMyDone } from './mydone.js';
 import { renderCheerBanner } from './cheer.js';
@@ -15,6 +15,7 @@ import { owedHTML } from './pocketmoney.js';
 import { awayText, esc, num, jsq, taskPoints, avatarPrefix, validTime, dueStatus, freqLabel, rotationTag, isMine, isSkipped, localDateStr, doneAgoLabel, currentStreak, iconPrefix, minutesLabel, timeOfDayLabel, isOffNow, parseLocalDate, goalHTML, isStaleDoneOnce, viewFromSearch, freezeTag, lateLabel } from './utils.js';
 import { pColor } from './ui.js';
 import { renderSwaps, canOfferSwap } from './swaps.js';
+import { renderNudges, canNudge } from './nudges.js';
 import { syncTagHTML } from './pending.js';
 import { refreshToCheck } from './tocheck.js';
 
@@ -187,8 +188,11 @@ export function render() {
   _renderTasks();
   renderTvStrip();
   renderTvTomorrow();
+  renderTvNext();
   renderSwaps(_currentMember());
+  renderNudges(_currentMember());
   renderGoal(tvMemberTasks(Object.values(state.tasks || {}), tvMember())); // one-member view counts only that member's chores (#398)
+
   renderMyDone(state.tasks, _currentMember(), _isAdmin);
   renderCheerBanner(state.history, _currentMember());
   updateAppBadge(state.tasks, _currentMember()); // installed-app icon badge (#399)
@@ -532,6 +536,7 @@ export function cardHTML(t) {
       (t.freq !== 'once' && !t.done
         ? '<button class="edit-btn skip-btn" aria-label="Skip ' + esc(t.name) + ' this time" title="Skip this time" onclick="event.stopPropagation();window.skipTask(\'' + jsq(t.id) + '\')">⏭</button>'
         : '') +
+      (canNudge(t, _isAdmin()) ? '<button class="swap-btn" aria-label="Nudge ' + esc(t.person) + ' about ' + esc(t.name) + '" title="Nudge" onclick="event.stopPropagation();window.nudgeTask(\'' + jsq(t.id) + '\')">🔔</button>' : '') +
       (canOfferSwap(t, _currentMember()) ? '<button class="swap-btn" aria-label="Offer ' + esc(t.name) + ' to a sibling" title="Offer swap" onclick="event.stopPropagation();window.openSwap(\'' + jsq(t.id) + '\')">🔄</button>' : '') +
       '<button class="edit-btn" onclick="window.editTask(\'' + jsq(t.id) + '\')" title="Edit">✎</button>' +
       '<button class="del" onclick="window.deleteTask(\'' + jsq(t.id) + '\')" title="Remove">×</button>'

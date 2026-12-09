@@ -59,6 +59,7 @@ import {
 import { initNotifications, enableNotifications } from './notifications.js';
 import { toggleQuietHours } from './quiethours.js';
 import { chooseMorning } from './morning.js';
+import { cycleHeadsUp } from './headsup.js';
 
 // ── Bound session helpers ─────────────────────────────────────────────────────
 const _isAdmin       = () => isAdmin();
@@ -90,17 +91,20 @@ import { saveSnapshot, loadSnapshot, clearSnapshot, setCacheBanner } from './cac
 import { openHistory, setHistoryFilter, historyFilterClick, historyOptChange, initHistory } from './history.js';
 import { cheerClick, hideCheer } from './cheer.js';
 import { openProgress } from './progress.js';
+import { progCalNav, progCalPick } from './progresscal.js';
 import { openFairness } from './fairness.js';
 import { openDataSize } from './datasize.js';
-import { openWeek } from './week.js';
+import { openWeek, stepWeek } from './week.js';
 import { hideMyDone } from './mydone.js';
 import { dismissBackupReminder } from './backupreminder.js';
 import { downloadWeekIcs } from './weekics.js';
 import { openToCheck } from './tocheck.js';
 import { requestReward, decideRequest, markGiven } from './redemptions.js';
 import { submitClaim, decideClaim } from './claims.js';
+import { suggestIdea, dismissIdea } from './rewardideas.js';
 import { acceptSwap, declineSwap, openSwapPicker, submitSwapPicker } from './swaps.js';
-import { rewardsHTML, openRewards, saveReward, editReward, deleteReward, cancelRewardEdit, refreshRewards, setGoalFor, pickGoalTarget } from './rewards.js';
+import { sendNudge, dismissNudge } from './nudges.js';
+import { rewardsHTML, openRewards, saveReward, editReward, addFromIdea, deleteReward, cancelRewardEdit, refreshRewards, setGoalFor, pickGoalTarget } from './rewards.js';
 registerServiceWorker().then(reg => watchForUpdates({ // new version (#312): TV reloads itself when idle, phones get a banner
   reg,
   onUpdate: tag => READONLY
@@ -160,6 +164,8 @@ initCardArrowNav();
       redemptions: val.redemptions || {},
       claims: val.claims || {},
       swaps: val.swaps || {},
+      nudges: val.nudges || {},
+      rewardIdeas: val.rewardIdeas || {},
       pause: val.pause || null,
       teamGoal: val.teamGoal || null,
       doublePoints: val.doublePoints || null,
@@ -248,6 +254,7 @@ window.toggleNewNote = function() {
 // Tasks
 window.enableNotifications = () => enableNotifications();
 window.chooseMorning = () => chooseMorning();
+window.cycleHeadsUp = () => cycleHeadsUp();
 window.toggleQuietHours = () => toggleQuietHours();
 window.addTask       = ()         => addTask(_isAdmin);
 window.approveCheck  = id         => approveCheck(id, _isAdmin, _currentMember);
@@ -447,14 +454,19 @@ window.historyOptChange = el     => historyOptChange(el);
 window.openFairness = () => openFairness(_isAdmin);
 window.openDataSize = () => openDataSize(_isAdmin);
 window.openProgress = name => openProgress(name || _currentMember(), _isAdmin, _currentMember);
+window.progCalNav = d => progCalNav(d);
+window.progCalPick = d => progCalPick(d);
 // Week planner (read-only)
 window.openWeek = () => openWeek();
+window.stepWeek = d => stepWeek(d);
 window.hideMyDone = () => hideMyDone();
 window.downloadWeekIcs = () => downloadWeekIcs();
 window.openSwap = id => openSwapPicker(id, _currentMember);
 window.submitSwap = () => submitSwapPicker(_currentMember);
 window.acceptSwap = id => acceptSwap(id, _currentMember);
 window.declineSwap = id => declineSwap(id, _currentMember);
+window.nudgeTask = id => sendNudge(id, _isAdmin, _currentMember);
+window.dismissNudge = id => dismissNudge(id, _currentMember);
 window.openToCheck = () => openToCheck(_isAdmin);
 
 // Rewards catalog (everyone can browse; admin-only edits are guarded in rewards.js)
@@ -469,6 +481,12 @@ window.submitClaim       = async  () => {
 };
 window.approveClaim      = async id => { await decideClaim(id, 'approved', document.getElementById('claim-pts-' + id)?.value, _isAdmin, _currentMember); refreshRewards(_isAdmin); };
 window.denyClaim         = async id => { await decideClaim(id, 'denied', undefined, _isAdmin, _currentMember); refreshRewards(_isAdmin); };
+window.suggestIdea       = async  () => {
+  const n = document.getElementById('idea-name'), t = document.getElementById('idea-note');
+  if (await suggestIdea(n.value, t.value, _currentMember)) { n.value = ''; t.value = ''; refreshRewards(_isAdmin); }
+};
+window.dismissIdea       = async id => { if (await dismissIdea(id, _isAdmin)) refreshRewards(_isAdmin); };
+window.addIdeaAsReward   = id     => addFromIdea(id, _isAdmin);
 window.saveReward        = ()     => saveReward(_isAdmin);
 window.editReward        = id     => editReward(id, _isAdmin);
 window.deleteReward      = id     => deleteReward(id, _isAdmin);

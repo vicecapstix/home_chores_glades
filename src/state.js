@@ -13,6 +13,8 @@ export const state = {
   redemptions: {},
   claims:    {}, // pending extra-job claims (#224)
   swaps:     {}, // open chore-swap offers (#228)
+  nudges:    {}, // open parent nudges (#436)
+  rewardIdeas: {}, // member reward suggestions (#441)
   pause:     null,
   teamGoal:  null, // { points, reward } weekly family goal (#174)
   doublePoints: null, // { date, mult } double-points day (#225)
@@ -59,13 +61,15 @@ export function applySnapshot(val) {
   state.redemptions = val.redemptions || {};
   state.claims = val.claims || {};
   state.swaps = val.swaps || {};
+  state.nudges = val.nudges || {};
+  state.rewardIdeas = val.rewardIdeas || {};
   state.pause = val.pause && val.pause.until ? val.pause : null;
   setAwayMembers(state.members);
   state.teamGoal = val.teamGoal && val.teamGoal.points ? val.teamGoal : null;
   state.doublePoints = val.doublePoints && val.doublePoints.date ? val.doublePoints : null;
   state.bonusChore = val.bonusChore && val.bonusChore.taskId ? val.bonusChore : null;
   state.pocketMoney = val.pocketMoney && val.pocketMoney.pts ? val.pocketMoney : null;
-  setPauseUntil(state.pause ? state.pause.until : '');
+  setPauseUntil(state.pause ? state.pause.until : '', state.pause ? state.pause.since : 0);
 }
 
 // Migrate legacy members array ["Alice","Bob"] → object format

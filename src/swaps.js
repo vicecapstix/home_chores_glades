@@ -16,7 +16,7 @@ const busy = new Set();
 
 export function swapExpired(s, now = Date.now()) {
   const t = state.tasks?.[s.taskId];
-  return !t || t.done || t.person !== s.from || (t.lastDone || 0) !== (s.lastDone || 0) ||
+  return !t || t.done || t.checkPending || t.person !== s.from || (t.lastDone || 0) !== (s.lastDone || 0) ||
     !state.members?.[s.to] || !(now - s.offeredAt < SWAP_TTL_MS);
 }
 
@@ -27,14 +27,14 @@ export function pendingSwapsFor(member, now = Date.now()) {
   return all().filter(s => s.to === member && !swapExpired(s, now)).sort((a, b) => a.offeredAt - b.offeredAt);
 }
 
-export const canOfferSwap = (t, me) => !READONLY && !!me && !t.done && t.person === me &&
+export const canOfferSwap = (t, me) => !READONLY && !!me && !t.done && !t.checkPending && t.person === me &&
   Object.keys(state.members || {}).length > 1 && !all().some(s => s.taskId === t.id && !swapExpired(s));
 
 export async function offerSwap(taskId, toMember, currentMemberFn) {
   if (READONLY) return false;
   const me = currentMemberFn();
   const t = state.tasks?.[taskId];
-  if (!me || !t || t.person !== me || t.done) { showToast('You can only offer your own pending chores'); return false; }
+  if (!me || !t || t.person !== me || t.done || t.checkPending) { showToast('You can only offer your own pending chores'); return false; }
   if (!toMember || toMember === me || !state.members?.[toMember]) { showToast('Pick a sibling to swap with'); return false; }
   if (busy.has('o' + taskId)) return false;
   const now = Date.now();
