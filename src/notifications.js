@@ -1,6 +1,7 @@
 import { state } from './state.js';
 import { READONLY } from './config.js';
 import { dueStatus, localDateStr, dueTimePassedToday } from './utils.js';
+import { getHeadsUp, headsUpSeen, markHeadsUpSeen, syncHeadsUpButton } from './headsup.js';
 import { inQuietHours, isHeld, setHeld, syncQuietButton } from './quiethours.js';
 import { remainingToday } from './appbadge.js';
 import { getMorning, morningSentToday, markMorningSent, syncMorningButton, MORNING_WINDOW } from './morning.js';
@@ -15,6 +16,7 @@ export function initNotifications(currentMemberFn) {
   syncNotifyButton();
   syncQuietButton();
   syncMorningButton();
+  syncHeadsUpButton();
   if (notificationsSupported() && Notification.permission === 'granted') scheduleOverdueCheck();
 }
 
@@ -43,6 +45,7 @@ export async function enableNotifications() {
   syncNotifyButton();
   syncQuietButton();
   syncMorningButton();
+  syncHeadsUpButton();
   if (perm === 'granted') scheduleOverdueCheck();
   return perm;
 }
@@ -156,6 +159,29 @@ export function runDueTimeCheck(now = Date.now()) {
   }));
 }
 
+// Heads-up (#474): one local "X is due at HH:MM" per chore per day, `lead` minutes before its due time.
+// A chore qualifies when it is not overdue now but would count as due-time-passed at now + lead (same local day),
+// so done / skipped / paused / away / switched-off chores are excluded by dueStatus. Held (not marked) in quiet hours.
+const _headsUpPending = new Set();
+export function selectHeadsUpTasks(tasks, me, now, lead) {
+  if (!me || !lead || localDateStr(new Date(now + lead * 60000)) !== localDateStr(new Date(now))) return [];
+  return Object.values(tasks || {}).filter(t => (!t.person || t.person === me) && !t.done &&
+    dueStatus(t, now) !== 'overdue' && dueTimePassedToday(t, now + lead * 60000));
+}
+export function runHeadsUpCheck(now = Date.now()) {
+  const lead = getHeadsUp();
+  if (READONLY || !lead || !notificationsSupported() || Notification.permission !== 'granted' || inQuietHours(now)) return Promise.resolve();
+  const today = localDateStr(new Date(now)), seen = headsUpSeen(today);
+  return Promise.all(selectHeadsUpTasks(state.tasks, _currentMember(), now, lead).map(t => {
+    if (seen.includes(t.id) || _headsUpPending.has(t.id)) return null;
+    _headsUpPending.add(t.id);
+    return showOverdue(t.name + ' is due at ' + t.dueTime, 'ff-headsup-' + t.id).then(ok => {
+      _headsUpPending.delete(t.id);
+      if (ok) markHeadsUpSeen(today, t.id); // only mark once actually shown
+    });
+  }));
+}
+
 // Parent check (#239): one local "N chores to check" notification per day on the admin's device.
 // Called by tocheck.js with the waiting count; no server push, nothing on the TV.
 const TC_KEY = 'ff_tocheck_notified';
@@ -191,4 +217,4 @@ export function runMorningCheck(now = Date.now()) {
   });
 }
 
-export function _resetForTests() { _morningBusy = false; _tcBusy = false; _summaryBusy = false; _duePending.clear(); _notifiedIds = new Set(); _pending.clear(); _started = false; _currentMember = () => ''; }
+export function _resetForTests() { _morningBusy = false; _tcBusy = false; _summaryBusy = false; _duePending.clear(); _headsUpPending.clear(); _notifiedIds = new Set(); _pending.clear(); _started = false; _currentMember = () => ''; }
