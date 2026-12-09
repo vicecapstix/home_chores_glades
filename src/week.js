@@ -2,7 +2,7 @@
 import { state, memberColor } from './state.js';
 import { openModal } from './modals.js';
 import { esc, avatarPrefix, weekPlan, DAY_NAMES, minutesLabel } from './utils.js';
-import { ANYONE } from './weekics.js';
+import { ANYONE, getWeekOffset, setWeekOffset } from './weekics.js';
 
 function dayLabel(date) {
   const [y, m, d] = date.split('-').map(Number);
@@ -15,8 +15,19 @@ function minutesSummary(day) {
   return parts.length ? '<div class="wk-mins">' + parts.join(' · ') + '</div>' : '';
 }
 
-export function weekHTML(tasks = state.tasks, now = Date.now()) {
-  return weekPlan(tasks, now).map(day => {
+function shortDate(date) {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}
+
+// Title text for the shown week, e.g. "This week · 12 Oct – 18 Oct" (#472).
+export function weekTitle(tasks = state.tasks, now = Date.now(), offset = getWeekOffset()) {
+  const plan = weekPlan(tasks, now, offset);
+  return (offset === 1 ? 'Next week' : 'This week') + ' · ' + shortDate(plan[0].date) + ' – ' + shortDate(plan[6].date);
+}
+
+export function weekHTML(tasks = state.tasks, now = Date.now(), offset = getWeekOffset()) {
+  return weekPlan(tasks, now, offset).map(day => {
     const rows = day.items.map(it => {
       const c = memberColor(it.person) || { bg: 'var(--bg)', text: 'var(--muted)' };
       const who = it.person ? avatarPrefix(state.members[it.person]) + it.person : 'Anyone';
@@ -37,6 +48,17 @@ export function weekHTML(tasks = state.tasks, now = Date.now()) {
 export function renderWeek() {
   const el = document.getElementById('week-list');
   if (el) el.innerHTML = weekHTML();
+  const t = document.getElementById('week-range');
+  if (t) t.textContent = weekTitle();
+  const prev = document.getElementById('week-prev'), next = document.getElementById('week-next');
+  if (prev) prev.disabled = getWeekOffset() === 0;
+  if (next) next.disabled = getWeekOffset() === 1;
+}
+
+// ‹ › (#472): this week or next week only, no past weeks. Display only.
+export function stepWeek(delta) {
+  setWeekOffset(Math.min(1, Math.max(0, getWeekOffset() + (delta > 0 ? 1 : -1))));
+  renderWeek();
 }
 
 function renderIcsWho() {
@@ -49,6 +71,7 @@ function renderIcsWho() {
 }
 
 export function openWeek() {
+  setWeekOffset(0);
   renderIcsWho();
   renderWeek();
   openModal('week-modal');

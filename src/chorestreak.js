@@ -4,6 +4,7 @@ import { state } from './state.js';
 import { validInterval, validEveryWeeks } from './utils.js';
 
 export const STREAK_MIN = 3;
+export const STREAK_GRACE_DAYS = 2; // fortnightly / every-N-days: a completion up to this many days late still keeps the run (#433)
 
 const dayNum = ts => { const d = new Date(ts); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
 const weekNum = n => Math.floor((n + 3) / 7); // 1970-01-01 was a Thursday; weeks start Monday
@@ -14,9 +15,7 @@ function periodKey(t, ts) {
   switch (t.freq) {
     case 'daily': case 'weekdays': return n;
     case 'weekly': return weekNum(n);
-    case 'fortnightly': return Math.floor(weekNum(n) / 2);
     case 'monthly': { const d = new Date(ts); return d.getFullYear() * 12 + d.getMonth(); }
-    case 'interval': return Math.floor(n / (validInterval(t.intervalDays) || 7));
     default: return null;
   }
 }
@@ -29,11 +28,30 @@ function noMiss(t, a, b) {
   return true;
 }
 
+// Fortnightly and "every N days" (#433): measured from the chore's own completions, not a fixed calendar grid.
+// A completion extends the run when the gap to the next-older one is at most one period plus the grace; two inside half a period count once.
+function gapStreak(t, times, now) {
+  const P = t.freq === 'fortnightly' ? 14 : (validInterval(t.intervalDays) || 7);
+  const max = P + STREAK_GRACE_DAYS, half = Math.ceil(P / 2);
+  const days = [...new Set(times.map(dayNum))].sort((a, b) => b - a);
+  const today = dayNum(now);
+  if (days[0] > today || today - days[0] > max) return 0;
+  let run = 1, last = days[0];
+  for (let i = 1; i < days.length; i++) {
+    const gap = last - days[i];
+    if (gap < half) continue;
+    if (gap > max) break;
+    run++; last = days[i];
+  }
+  return run;
+}
+
 // Pure. `times` = completion timestamps (any order) for this chore. Returns the run length ending at the latest completion,
 // or 0 when that run is already broken (a whole period passed since) or the chore isn't a repeating one.
 export function choreStreak(t, times, now = Date.now()) {
   if (!t || !times || !times.length) return 0;
   if (t.freq === 'once' || (t.freq === 'weekdays' && (validEveryWeeks(t.everyWeeks) > 1 || !(t.days || []).length))) return 0;
+  if (t.freq === 'fortnightly' || t.freq === 'interval') return gapStreak(t, times, now);
   const keys = [...new Set(times.map(x => periodKey(t, x)))].filter(k => k != null).sort((a, b) => b - a);
   if (!keys.length) return 0;
   const cur = periodKey(t, now);
