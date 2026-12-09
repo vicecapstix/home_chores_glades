@@ -29,12 +29,14 @@ src/
   notifications.js — overdue browser notifications (30-min interval check)
   quiethours.js    — device-local quiet hours (default 21:00-07:00, localStorage ff_quiet): holds notifications back, one summary when it ends; header 🔕 toggle
   morning.js       — device-local morning reminder time (localStorage ff_morning, off by default) + 🌅 header button; notifications.js sends one 'Good morning Bo - N chores today' per day (no Firebase)
+  headsup.js       — device-local heads-up before a chore's due time (localStorage ff_headsup: off/15/30 min, off by default) + ⏰ header button; notifications.js sends one local 'X is due at HH:MM' per chore per day (no Firebase)
   pending.js       — in-memory tracker of unsynced task writes (not-synced tag, retry)
   undo.js          — command-pattern undo stack (max 20, 5s toast window)
   a11y.js          — dialog accessibility: Esc to close, focus restore, Tab trap
   savings.js       — member saving goal: pin a reward, progress bar on chip and TV
   backup.js        — admin JSON backup download
   backupreminder.js — admin banner after 30 days without a backup download on this device; Later = 7 days (localStorage, display only)
+  chorelast.js     — 'Last 10 times' list in the chore edit view: latest completions of one chore by taskId from history (display only)
   chorestreak.js   — per-chore streak tag '🔁 N in a row' on cards and TV: computed at render time from history completions (display only)
   chorefile.js     — admin download/upload of the chore list only (preview, skips duplicates, one multi-path add)
   bonus.js         — admin ± Points: bonus/deduction with history entry + undo
@@ -49,15 +51,18 @@ src/
   fairness.js      — admin fairness report: points/completions per member, last 28 days (display only)
   datasize.js      — admin data size readout: bytes of /state (no PIN hashes), counts, rough monthly download (display only)
   progress.js      — "My progress" modal: last 4 weeks of points/completions
+  progresscal.js   — month calendar in My progress: days with a completion shaded, ‹ › previous months, tap shows count (history only, display only)
   printchart.js    — admin printable Mon–Sun weekly chart (browser print)
   pwa.js           — service worker registration
-  week.js          — "This week" planner modal (display only)
+  week.js          — "This week" planner modal with ‹ › to look at next week (projected, display only)
   weekics.js       — "Download calendar (.ics)" for the This week planner: built in the browser, no network, no writes
   tocheck.js       — admin "To check" list + header count for parent checks; daily local notification (#239)
   redemptions.js   — reward requests: request, approve/deny, refund
   claims.js        — extra job claims: member logs an unlisted job, admin approves points (state/claims)
   swaps.js         — chore swaps: offer own pending chore to a sibling, accept/decline, 24 h expiry (state/swaps)
+  nudges.js        — parent nudge: admin 🔔 on a member's overdue chore, banner + one local notification on their device (state/nudges)
   rewards.js       — rewards catalog UI
+  rewardideas.js   — member reward suggestions: suggest (max 5 open each, 30 total), admin Add (pre-fills the new-reward form) or Dismiss (state/rewardIdeas)
   rollover.js      — local timer so open screens roll over resets/due status
   seasonal.js      — chore "Switch off until" (task.offUntil): checkOffExpiry switches it back on
   away.js          — per-member away mode (members/<name>/awayUntil), expiry + return patch
@@ -121,10 +126,12 @@ Database path: `/state`
   nextId:    <number>
   templates: { "tpl<timestamp>": { id, name, tasks: [{name,freq,difficulty, days?, everyWeeks?, intervalDays?, category?, notes?,
                                                      dueTime?, needsCheck?, icon?, pointsOverride?, minutes?, timeOfDay?, subtasks?: [names]}] } }
-  rewards:   { "<id>": { id, name, cost, icon, perWeek?, stock? } }  ← stock optional whole 1-99 = copies left (absent = unlimited); a pending request reserves one (transaction on rewards/<id>/stock), deny/undo returns it
+  rewards:   { "<id>": { id, name, cost, icon, perWeek?, stock?, days? } }  ← stock optional whole 1-99 = copies left (absent = unlimited); a pending request reserves one (transaction on rewards/<id>/stock), deny/undo returns it; days optional number[] 0-6 (Sun=0, Mon-first order, never all 7): reward can only be requested on those local days (validRewardDays/rewardOpenOn in src/utils.js, #440)
+  rewardIdeas: { "ri<timestamp>": { id, member, name, note?, at } }  ← member reward suggestions, max 5 open per member and 30 in total; removed on Dismiss or when the admin saves the reward made from it
   teamGoal:  { points, reward }  ← weekly family goal; progress computed from history
   claims:    { "cl<timestamp>": { id, member, name, points, requestedAt } }  ← pending only, max 20 per member
   swaps:     { "sw<timestamp>": { id, taskId, taskName, from, to, offeredAt, lastDone } }  ← open chore-swap offers, max 50; expire after 24 h or when the chore is done/reset/reassigned
+  nudges:    { "nd<timestamp>": { id, taskId, taskName, to, by, at } }  ← open parent nudges, max 20, 1 per chore; expire after 24 h or when the chore is done/reassigned
   redemptions: { "<id>": { id, rewardId, rewardName, cost, member, requestedAt, status, note?, …, givenAt?, givenBy? } }
   pause:     { until, by, since }  ← house pause (holiday mode); absent when not paused
   doublePoints: { date, mult }  ← double-points day (x2/x3 on one local date); absent when off

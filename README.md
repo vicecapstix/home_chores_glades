@@ -19,6 +19,8 @@ A real-time chore tracker for families — assign tasks, track progress, earn po
 - **Reward limits** — an optional cap of N requests per week per member, shown as "n/N this week"
 - **To give** — approved rewards wait in a To give list until an admin taps Given ✓
 - **Reward stock** — a reward can have a limited number of copies (1-99); a pending request reserves one, a denied or undone request returns it, and it shows Sold out at zero
+- **Reward days** — a reward can be limited to certain weekdays (e.g. extra screen time on Fri/Sat); on other days it shows "Fri, Sat only" and cannot be requested
+- **Reward ideas** — a member can suggest a reward (name and short note, up to 5 waiting each); a parent adds it to the catalog (pre-fills the form) or dismisses it
 - **Activity history** — recent completions, bonuses, reward requests and refunds, filterable by member
 - **My chores** — filter to the chores assigned to you; reorder with the move up/down buttons
 - **Chore search** — type in the search box to narrow the chore list by name; Esc clears it
@@ -43,11 +45,12 @@ A real-time chore tracker for families — assign tasks, track progress, earn po
 - **Saving goal** — a member pins a reward to save towards; a progress bar shows on their chip and the TV
 - **Family goal** — a shared weekly points target with a reward, shown as a progress bar
 - **Bonus chore** — an admin picks one chore and +1 to +20 extra points for today only; it shows as a tag on the card and the TV, and ends by itself after that day
-- **This week / My progress** — a Mon–Sun planner of what's due, and each member's last 4 weeks of points
+- **This week / My progress** — a Mon–Sun planner of what's due (‹ › also shows next week, projected from today), and each member's last 4 weeks of points
 - **Calendar download** — the This week planner can download a member's chores as an `.ics` calendar file (built in the browser, nothing is sent anywhere)
 - **Pocket money** — admins can set a points-to-cash rate; the amount owed shows on member chips and the TV, and admins can mark it paid (undoable). Display only, points never change
 - **TV tomorrow** — from 18:00 the TV shows a Tomorrow panel with the chores due the next day
 - **Chore swaps** — a member can offer one of their pending chores to a sibling, who accepts or declines; offers expire after 24 hours
+- **Parent nudge** — a parent taps 🔔 on a child's overdue chore; the child's device shows "🔔 Mum: please do Bins" (OK dismisses) and, if notifications are allowed and quiet hours are off, one notification. Expires after 24 hours or when the chore is done
 - **Avatars & rename** — admins can give members an emoji avatar or rename them (points and PIN are kept)
 - **Birthday** — admins can set a member's birthday (month and day only, no year) in the Admin Panel; a 🎂 Happy birthday banner shows on that day. Display only
 - **Chore streak** — a chore done 3 or more periods in a row shows a "🔁 N in a row" tag on its card and the TV. Worked out from History, nothing extra is stored

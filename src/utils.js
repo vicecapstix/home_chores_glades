@@ -40,6 +40,31 @@ export function avatarPrefix(m) {
 
 export const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
+// Reward weekdays (#440): number[] 0-6 (Sun=0), deduped and sorted Mon-first. null when the input has an
+// invalid entry; [] when every day or none is picked (= available every day, field omitted).
+export function validRewardDays(v) {
+  if (v == null || v === '') return [];
+  const arr = Array.isArray(v) ? v : Object.values(v);
+  const out = [];
+  for (const x of arr) {
+    const n = typeof x === 'string' && x.trim() !== '' ? Number(x) : x;
+    if (!Number.isInteger(n) || n < 0 || n > 6) return null;
+    if (!out.includes(n)) out.push(n);
+  }
+  out.sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
+  return out.length === 7 ? [] : out;
+}
+// True when the reward can be requested on the local day of `now` (no `days` = every day).
+export function rewardOpenOn(r, now = new Date()) {
+  const d = validRewardDays(r && r.days);
+  return !d || !d.length || d.includes(now.getDay());
+}
+// 'Fri, Sat only', or '' when the reward has no day limit.
+export function rewardDaysText(r) {
+  const d = validRewardDays(r && r.days);
+  return d && d.length ? d.map(x => DAY_NAMES[x]).join(', ') + ' only' : '';
+}
+
 // Start (local midnight, ms) of the most recent selected weekday that has begun (today or earlier), or null.
 export function prevScheduledStart(days, now = Date.now(), sched = null) {
   const sel = (days || []).map(Number).filter(d => d >= 0 && d <= 6);
@@ -176,13 +201,19 @@ export const freezeTag = m => (freezeCount(m) ? ' ❄️' + freezeCount(m) : '')
 
 const dayOffset = (ts, n) => { const d = new Date(ts); d.setDate(d.getDate() + n); return localDateStr(d); };
 
+// #463: true when `last` (a streak day) is on or after the day before the pause started and `nowTs` is inside the pause.
+function pauseBridges(last, nowTs, pauseSince) {
+  return !!(last && pauseSince > 0 && localDateStr(new Date(nowTs)) >= localDateStr(new Date(pauseSince)) && last >= dayOffset(pauseSince, -1));
+}
+
 // Pure: streak and freezes after a completion at `nowTs`.
-export function nextStreak(m, nowTs, paused = false) {
+export function nextStreak(m, nowTs, paused = false, pauseSince = _pausedSince) {
   const today = localDateStr(new Date(nowTs)), last = m.lastStreakDate, old = m.streak || 0;
   let freezes = freezeCount(m), streak;
   if ((last && last > today) || last === today) return { streak: old, freezes };
   if (last === dayOffset(nowTs, -1)) streak = old + 1;
   else if (last === dayOffset(nowTs, -2) && freezes > 0 && !paused && old > 0) { streak = old + 1; freezes--; }
+  else if (paused && old > 0 && pauseBridges(last, nowTs, pauseSince)) streak = old + 1; // the paused days count (#463)
   else streak = 1;
   if (streak > old && streak % FREEZE_EVERY === 0 && freezes < FREEZE_MAX) freezes++;
   return { streak, freezes };
@@ -194,6 +225,7 @@ export function currentStreak(m, now = Date.now()) {
   if (!m || !m.streak || !m.lastStreakDate) return 0;
   const last = m.lastStreakDate;
   if (last === localDateStr(new Date(now)) || last === dayOffset(now, -1)) return m.streak;
+  if (isPausedNow(now) && pauseBridges(last, now, _pausedSince)) return m.streak; // frozen during a pause (#463)
   return last === dayOffset(now, -2) && freezeCount(m) > 0 && !isPausedNow(now) ? m.streak : 0;
 }
 
@@ -229,6 +261,28 @@ export function weekRecap(history, weekStart) {
   });
   return Object.values(by).filter(r => r.points > 0 || r.count > 0)
     .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
+}
+
+// This local calendar month's points and done-count per member, from history (#473).
+// Bonus/deduction rows count in points only. truncated = the capped history may not reach the start of the month.
+export function monthRecap(history, now = Date.now(), cap = 500) {
+  const d = new Date(now);
+  const start = new Date(d.getFullYear(), d.getMonth(), 1).getTime();
+  const end = new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime();
+  const list = history || [];
+  const by = {};
+  let oldest = Infinity;
+  list.forEach(e => {
+    if (!e) return;
+    if (e.completedAt < oldest) oldest = e.completedAt;
+    if (!e.person || !(e.completedAt >= start && e.completedAt < end)) return;
+    const r = by[e.person] || (by[e.person] = { name: e.person, points: 0, count: 0 });
+    r.points += num(e.points);
+    if (!e.type) r.count++;
+  });
+  const rows = Object.values(by).filter(r => r.points > 0 || r.count > 0)
+    .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
+  return { rows, truncated: list.length >= cap && oldest > start };
 }
 
 // A member's last `n` local weeks (Monday start), oldest first, from history (#149).
@@ -314,8 +368,8 @@ function atTime(dateStr, hhmm) {
 }
 
 // With a dueTime the deadline is a moment: overdue from then on, due soon in the 24h before.
-let _pausedUntil = '';
-export function setPauseUntil(d) { _pausedUntil = d || ''; }
+let _pausedUntil = '', _pausedSince = 0;
+export function setPauseUntil(d, since) { _pausedUntil = d || ''; _pausedSince = d && Number(since) > 0 ? Number(since) : 0; }
 export function isPausedNow(now = Date.now()) { return !!_pausedUntil && localDateStr(new Date(now)) <= _pausedUntil; }
 
 // Seasonal chores (#300): task.offUntil (YYYY-MM-DD, inclusive) switches one chore off.
@@ -495,9 +549,13 @@ export function viewFromSearch(search) {
 // Week planner (#143): Mon..Sun (local) of the week containing `now`, with the chores due each day.
 // Display only. weekdays/daily repeat; weekly, fortnightly, monthly and "every N days" appear once on
 // their next due date (overdue ones sit on today); one-offs on dueDate. Days under a holiday pause are empty.
-export function weekPlan(tasks, now = Date.now()) {
+// `offset` 1 (#472) plans next week from today's state: repeating chores are projected forward assuming each
+// occurrence is done on time; overdue and past one-offs are not shown. Anything but 1 means this week.
+export function weekPlan(tasks, now = Date.now(), offset = 0) {
   const todayStr = localDateStr(new Date(now));
-  const [y, m, d0] = getWeekStart(now).split('-').map(Number);
+  const nextWk = offset === 1;
+  const [y, m, d00] = getWeekStart(now).split('-').map(Number);
+  const d0 = d00 + (nextWk ? 7 : 0);
   const days = [];
   for (let i = 0; i < 7; i++) {
     const dt = new Date(y, m - 1, d0 + i);
@@ -523,6 +581,11 @@ export function weekPlan(tasks, now = Date.now()) {
       due.setDate(due.getDate() + cycleDays(t, t.lastDone));
       let ds = localDateStr(due);
       if (ds < todayStr) ds = todayStr; // overdue: due now
+      if (nextWk) { // next occurrence on or after next Monday, each assumed done on its due date (#472)
+        const cur = parseLocalDate(ds);
+        for (let g = 0; localDateStr(cur) < days[0].date && g < 60; g++) cur.setDate(cur.getDate() + Math.max(1, cycleDays(t, cur.getTime())));
+        ds = localDateStr(cur);
+      }
       const day = days.find(x => x.date === ds);
       if (day && !off(day)) day.items.push(item(day));
     }

@@ -26,13 +26,18 @@ export function birthdayNames(members = state.members, now = new Date()) {
   });
 }
 
+// Pure: 'A', 'A and B', 'A, B and C' (#435).
+export function joinNames(names) {
+  return names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+}
+
 export function renderBirthdayBanner(members = state.members, now = new Date()) {
   const el = document.getElementById('birthday-banner');
   if (!el) return;
   const names = birthdayNames(members, now);
   el.classList.toggle('hidden', !names.length);
   // textContent, never innerHTML: names are plain text.
-  el.textContent = names.length ? '🎂 Happy birthday, ' + names.join(' and ') + '!' : '';
+  el.textContent = names.length ? '🎂 Happy birthday, ' + joinNames(names) + '!' : '';
 }
 
 // Admin only. '' clears it.
