@@ -4,7 +4,7 @@ import { patchRoot, spendPoints, refundPoints, decideRedemption, takePendingRede
 import { showToast } from './ui.js';
 import { writeBlocked } from './writegate.js';
 import { pushUndo } from './undo.js';
-import { getWeekStart } from './utils.js';
+import { getWeekStart, rewardOpenOn, rewardDaysText } from './utils.js';
 
 export const MAX_REDEMPTIONS = 100;
 export const NOTE_MAX = 60;
@@ -71,6 +71,7 @@ export async function requestReward(rewardId, currentMemberFn, noteText) {
     showToast('Limit reached: ' + reward.perWeek + ' per week'); return;
   }
   if (reward.stock === 0) { showToast('Sold out'); return; }
+  if (!rewardOpenOn(reward)) { showToast(reward.name + ': ' + rewardDaysText(reward)); return; }
   const drops = idsToDrop(state.redemptions);
   if (Object.keys(state.redemptions || {}).length - drops.length >= MAX_REDEMPTIONS) {
     showToast('Too many unfinished requests - ask a parent to give or clear some'); return;

@@ -186,6 +186,22 @@ export async function takeCheckPending(id) {
   return res.committed ? taken : null;
 }
 
+// Atomic chore claim (#465): the chore's server copy must still have no owner and not be done,
+// so two devices tapping Claim together can't both win. Returns { ok: true }, or
+// { ok: false, by } when someone else got there first, or { ok: false, done: true }.
+export async function claimTaskPerson(id, member) {
+  if (READONLY || !_db) return { ok: false };
+  if (!isLive()) throw Object.assign(new Error('Still connecting — try again in a moment'), { code: 'offline' });
+  let lost = null;
+  const res = await runTransaction(ref(_db, 'state/tasks/' + id), cur => {
+    if (cur === null) return cur; // first run has no cached value: commit nothing, Firebase retries with the real one
+    if (cur.person) { lost = { ok: false, by: cur.person }; return undefined; }
+    if (cur.done) { lost = { ok: false, done: true }; return undefined; }
+    return { ...cur, person: member };
+  });
+  return res.committed ? { ok: true } : (lost || { ok: false });
+}
+
 // Atomically move a pending redemption to approved/denied. Returns false if it
 // no longer exists or was already decided (so a request is decided only once).
 export async function decideRedemption(id, status, by) {

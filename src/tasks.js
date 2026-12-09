@@ -1,8 +1,9 @@
 import { state, getMembers } from './state.js';
 import { READONLY, BADGES, CATEGORIES } from './config.js';
-import { patchPaths, resetTasks, takeCheckPending, adjustMemberPoints, appendHistory, removeHistoryEntry, patchTask, patchMember, patchRoot, removeTask, restoreTask, patchSubtask } from './firebase.js';
+import { patchPaths, resetTasks, takeCheckPending, claimTaskPerson, adjustMemberPoints, appendHistory, removeHistoryEntry, patchTask, patchMember, patchRoot, removeTask, restoreTask, patchSubtask } from './firebase.js';
 import { showToast } from './ui.js';
 import { writeBlocked } from './writegate.js';
+import { lastTimesHTML } from './chorelast.js';
 import { pushUndo } from './undo.js';
 import { dropRetry } from './pending.js';
 import { isDisconnected } from './connection.js';
@@ -182,6 +183,7 @@ export function editTask(id, isAdminFn) {
     '<label class="edit-check">Switch off until <input type="date" class="edit-offuntil" min="' + localDateStr() + '" value="' + esc(isOffNow(t) ? t.offUntil : '') + '" /></label>' +
     '<label class="edit-check"><input type="checkbox" class="edit-needscheck"' + (t.needsCheck ? ' checked' : '') + ' /> Needs parent check</label>' +
     '<textarea class="edit-notes" placeholder="Notes..." maxlength="300">' + esc(t.notes || '') + '</textarea>' +
+    lastTimesHTML(id) +
     '<div class="edit-actions">' +
       '<button class="btn-sm btn-accent" onclick="window.saveTask(\'' + jsq(id) + '\')">Save</button>' +
       '<button class="btn-sm" onclick="window.cancelEdit(\'' + jsq(id) + '\')">Cancel</button>' +
@@ -579,8 +581,11 @@ export async function claimTask(id, currentMemberFn) {
   if (!t) return;
   if (t.person) { showToast('Already assigned to ' + t.person); return; }
   if (t.done) { showToast('Already done'); return; }
-  state.tasks[id].person = member;
-  try { await patchTask(id, { person: member }); } catch (err) { showToast('Save failed: ' + (err.code || err.message)); }
+  try {
+    const res = await claimTaskPerson(id, member); // atomic: only one device wins (#465)
+    if (!res.ok) { showToast(res.done ? 'Already done' : res.by ? 'Already claimed by ' + res.by : 'Could not claim this chore'); return; }
+    state.tasks[id].person = member;
+  } catch (err) { showToast('Save failed: ' + (err.code || err.message)); }
 }
 
 // ── Skip this occurrence (admin) ──────────────────────────────────────────────

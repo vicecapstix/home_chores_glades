@@ -50,7 +50,7 @@ export function computeResumePatch(pause, tasks, members, endMs, today = localDa
   const days = Math.round(dur / DAY);
   const sinceDay = localDateStr(new Date(since));
   Object.values(members).forEach(m => {
-    if (!m.lastStreakDate || m.lastStreakDate >= sinceDay) return;
+    if (!m.lastStreakDate || m.lastStreakDate > sinceDay) return;
     const mDays = Math.round(shiftFor(m, since, dur, endMs) / DAY);
     if (mDays <= 0) return;
     const d = parseLocal(m.lastStreakDate);
