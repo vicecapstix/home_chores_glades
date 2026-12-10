@@ -62,6 +62,7 @@ src/
   swaps.js         — chore swaps: offer own pending chore to a sibling, accept/decline, 24 h expiry (state/swaps)
   nudges.js        — parent nudge: admin 🔔 on a member's overdue chore, banner + one local notification on their device (state/nudges)
   rewards.js       — rewards catalog UI
+  shareout.js      — admin 'Share out chores': spread today's unassigned due chores round-robin from the member with the fewest points this week; one multi-path write of tasks/<id>/person, undo (#475)
   rewardideas.js   — member reward suggestions: suggest (max 5 open each, 30 total), admin Add (pre-fills the new-reward form) or Dismiss (state/rewardIdeas)
   rollover.js      — local timer so open screens roll over resets/due status
   seasonal.js      — chore "Switch off until" (task.offUntil): checkOffExpiry switches it back on

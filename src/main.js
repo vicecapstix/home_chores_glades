@@ -93,6 +93,7 @@ import { cheerClick, hideCheer } from './cheer.js';
 import { openProgress } from './progress.js';
 import { progCalNav, progCalPick } from './progresscal.js';
 import { openFairness } from './fairness.js';
+import { openShareOut, confirmShareOut } from './shareout.js';
 import { openDataSize } from './datasize.js';
 import { openWeek, stepWeek } from './week.js';
 import { hideMyDone } from './mydone.js';
@@ -452,6 +453,8 @@ window.historyOptChange = el     => historyOptChange(el);
 
 // My progress (read-only; members see their own, admins anyone's — enforced in progress.js)
 window.openFairness = () => openFairness(_isAdmin);
+window.openShareOut = () => openShareOut(_isAdmin);
+window.confirmShareOut = () => confirmShareOut(_isAdmin);
 window.openDataSize = () => openDataSize(_isAdmin);
 window.openProgress = name => openProgress(name || _currentMember(), _isAdmin, _currentMember);
 window.progCalNav = d => progCalNav(d);
