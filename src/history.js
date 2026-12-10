@@ -2,6 +2,7 @@ import { state, getMembers, memberColor } from './state.js';
 import { READONLY } from './config.js';
 import { openModal } from './modals.js';
 import { esc, getWeekStart, prevWeekStart } from './utils.js';
+import { cleanNote } from './ticknote.js';
 
 export const HISTORY_LIMIT = 50;
 let _canCheer = () => false;
@@ -91,7 +92,8 @@ export function historyHTML(history, members, member, redemptions, opts = {}) {
     const c = memberColor(e.person, members) || { bg: 'var(--bg)', text: 'var(--muted)' };
     return '<div class="hist-row">' +
       '<span class="lb-name hist-who" style="background:' + c.bg + ';color:' + c.text + '">' + esc(e.person || 'Anyone') + '</span>' +
-      '<span class="hist-task">' + esc(e.label) + (e.checkedBy ? ' <span class="hist-checked">✓ checked by ' + esc(e.checkedBy) + '</span>' : '') + '</span>' +
+      '<span class="hist-task">' + esc(e.label) + (e.checkedBy ? ' <span class="hist-checked">✓ checked by ' + esc(e.checkedBy) + '</span>' : '') +
+      (cleanNote(e.note) ? ' <span class="hist-note">“' + esc(cleanNote(e.note)) + '”</span>' : '') + '</span>' +
       cheerHTML(e, canCheer) +
       '<span class="hist-when">' + esc(when(e.completedAt)) + '</span>' +
       '<span class="hist-pts' + ((e.points || 0) < 0 ? ' neg' : '') + '">' + ((e.points || 0) > 0 ? '+' : '') + esc(String(e.points || 0)) + '</span>' +

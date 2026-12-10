@@ -62,6 +62,7 @@ src/
   swaps.js         — chore swaps: offer own pending chore to a sibling, accept/decline, 24 h expiry (state/swaps)
   nudges.js        — parent nudge: admin 🔔 on a member's overdue chore, banner + one local notification on their device (state/nudges)
   rewards.js       — rewards catalog UI
+  ticknote.js      — optional note (<=100 chars) after a member ticks their own chore, within 10 min: saved on that history entry (or checkPending.note while a parent check is waiting), shown in History and To check (#476)
   shareout.js      — admin 'Share out chores': spread today's unassigned due chores round-robin from the member with the fewest points this week; one multi-path write of tasks/<id>/person, undo (#475)
   rewardideas.js   — member reward suggestions: suggest (max 5 open each, 30 total), admin Add (pre-fills the new-reward form) or Dismiss (state/rewardIdeas)
   rollover.js      — local timer so open screens roll over resets/due status
@@ -121,7 +122,7 @@ Database path: `/state`
   members:   { "Alice": { name, role, pinHash, points, weekPoints, weekStart,
                            streak, lastStreakDate, completedCount, badges }, … }
   tasks:     { "t<timestamp>": { id, name, freq, person, done, lastDone, … } }
-  history:   [ { taskId, taskName, person, completedAt, points, checkedBy?, cheer? }, … ]  ← max 500; chore completions
+  history:   [ { taskId, taskName, person, completedAt, points, checkedBy?, cheer?, note? }, … ]  ← max 500; chore completions
              also: { type:'bonus', taskName:'Bonus: <reason>', person, points (±), reason, by, completedAt } (admin ± Points, claims)
              and:  { type:'swap', taskId, taskName:'Swap: …', person (taker), from, points:0, completedAt }
   nextId:    <number>
@@ -260,7 +261,7 @@ Every piece of user-supplied data injected into `innerHTML` or an `onclick` stri
   lastDoneAt,    // tick time (ms), set on check and cleared on uncheck; unlike lastDone it is never shifted by a pause/away resume, so uncheck finds its history row (#389)
   notes,         // string, max 300 chars
   needsCheck,    // true when a parent must check the job before points are given (omitted otherwise)
-  checkPending,  // { by, at } while a member's tick waits for a parent check (no points yet)
+  checkPending,  // { by, at, note? } while a member's tick waits for a parent check (no points yet)
   checkNote,     // optional reason (<=100 chars) from "Not yet"; cleared on the next tick
   difficulty,    // 'easy'|'medium'|'hard'
   category,      // one of CATEGORIES or ''
