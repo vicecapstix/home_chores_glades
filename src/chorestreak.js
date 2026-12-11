@@ -20,6 +20,14 @@ function periodKey(t, ts) {
   }
 }
 
+// Weekdays chore (#466): a tick counts for the latest scheduled day on or before it, so a day-late tick still keeps the run.
+function occurrenceKey(t, ts) {
+  const days = new Set((t.days || []).map(Number));
+  let n = dayNum(ts);
+  for (let i = 0; i < 7 && !days.has(dowOf(n)); i++) n--;
+  return n;
+}
+
 // True when no period was missed between earlier key `a` and later key `b` (b may be the current, still open period).
 function noMiss(t, a, b) {
   if (t.freq !== 'weekdays') return b - a <= 1;
@@ -39,7 +47,7 @@ function gapStreak(t, times, now) {
   let run = 1, last = days[0];
   for (let i = 1; i < days.length; i++) {
     const gap = last - days[i];
-    if (gap < half) continue;
+    if (gap < half) { last = days[i]; continue; } // two close ticks count once; keep the older as the anchor (#466)
     if (gap > max) break;
     run++; last = days[i];
   }
@@ -52,7 +60,7 @@ export function choreStreak(t, times, now = Date.now()) {
   if (!t || !times || !times.length) return 0;
   if (t.freq === 'once' || (t.freq === 'weekdays' && (validEveryWeeks(t.everyWeeks) > 1 || !(t.days || []).length))) return 0;
   if (t.freq === 'fortnightly' || t.freq === 'interval') return gapStreak(t, times, now);
-  const keys = [...new Set(times.map(x => periodKey(t, x)))].filter(k => k != null).sort((a, b) => b - a);
+  const keys = [...new Set(times.map(x => t.freq === 'weekdays' ? occurrenceKey(t, x) : periodKey(t, x)))].filter(k => k != null).sort((a, b) => b - a);
   if (!keys.length) return 0;
   const cur = periodKey(t, now);
   if (cur == null || keys[0] > cur) return 0;
