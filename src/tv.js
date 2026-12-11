@@ -2,7 +2,7 @@
 import { state, getMembers, memberColor } from './state.js';
 import { PCOLS, READONLY, TV_CYCLE, TV_MEMBER } from './config.js';
 import { owedHTML } from './pocketmoney.js';
-import { awayText, esc, avatarPrefix, currentWeekPoints, currentStreak, freezeTag, lastWeekChampion, goalHTML, weekPlan, localDateStr, DAY_NAMES, validTime, dueStatus, daysLate } from './utils.js';
+import { awayText, esc, avatarPrefix, currentWeekPoints, currentStreak, freezeTag, lastWeekChampion, goalHTML, weekPlan, localDateStr, DAY_NAMES, validTime, iconPrefix, dueStatus, daysLate } from './utils.js';
 
 export function applyTvMode(readonly, body = document.body) {
   body.classList.toggle('tv', !!readonly);
@@ -201,7 +201,7 @@ export function tvNextHTML(tasks = state.tasks, now = Date.now()) {
   const [h, m] = hhmm(n.task.dueTime), left = n.minutes;
   const who = n.task.person ? avatarPrefix(state.members[n.task.person]) + n.task.person : 'Anyone';
   return '<span class="tv-next-label">Next up</span> <b>' + ((h % 12) || 12) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' am' : ' pm') + '</b> · ' +
-    esc(n.task.icon || '') + esc(n.task.name) + ' · ' + esc(who) + ' · in ' + (left < 60 ? left + ' min' : Math.floor(left / 60) + ' h' + (left % 60 ? ' ' + (left % 60) + ' min' : ''));
+    iconPrefix(n.task) + esc(n.task.name) + ' · ' + esc(who) + ' · in ' + (left < 60 ? left + ' min' : Math.floor(left / 60) + ' h' + (left % 60 ? ' ' + (left % 60) + ' min' : ''));
 }
 export function renderTvNext(now = Date.now()) {
   if (!READONLY) return;
