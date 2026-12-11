@@ -328,3 +328,33 @@ export async function refundPoints(name, cost) {
 }
 
 export { onValue, ref };
+
+// Tick note (#476): set `note` on ONE history entry (newest match, no note yet) in a transaction on the live list.
+// `match` = { taskId, person, completedAt }. Returns { ok, noted }.
+export async function noteHistoryEntry(match, note) {
+  if (READONLY || !_db) return { ok: false, noted: false };
+  let hit = false;
+  const res = await runTransaction(ref(_db, 'state/history'), cur => {
+    const list = toList(cur);
+    let idx = -1;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const e = list[i];
+      if (e && !e.type && e.completedAt === match.completedAt && e.person === match.person && e.taskId === match.taskId) { idx = i; break; }
+    }
+    hit = idx >= 0 && !list[idx].note;
+    if (!hit) return cur === null ? null : undefined;
+    return list.map((e, i) => (i === idx ? { ...e, note } : e));
+  });
+  return { ok: !!res.committed, noted: !!res.committed && hit };
+}
+
+// Same for a chore waiting for a parent check: only while that member's request (same `at`) is still open.
+export async function noteCheckPending(id, by, at, note) {
+  if (READONLY || !_db) return { ok: false, noted: false };
+  let hit = false;
+  const res = await runTransaction(ref(_db, 'state/tasks/' + id + '/checkPending'), cur => {
+    hit = !!cur && cur.by === by && cur.at === at && !cur.note;
+    return hit ? { ...cur, note } : undefined;
+  });
+  return { ok: !!res.committed, noted: !!res.committed && hit };
+}

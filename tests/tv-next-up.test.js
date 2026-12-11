@@ -12,7 +12,7 @@ beforeEach(() => {
   setPauseUntil('');
   state.members = { Bo: { name: 'Bo', role: 'member', avatar: '🦊' }, Al: { name: 'Al', role: 'member' } };
   state.tasks = {
-    a: { ...base, id: 'a', name: 'Feed the dog', person: 'Bo', dueTime: '19:00', icon: '🐕' },
+    a: { ...base, id: 'a', name: 'Feed the dog', person: 'Bo', dueTime: '19:00', icon: '🐶' },
     b: { ...base, id: 'b', name: 'Homework', person: 'Al', dueTime: '17:30' },
     c: { ...base, id: 'c', name: 'No time chore', person: 'Al' },
   };

@@ -10,6 +10,7 @@ import { isDisconnected } from './connection.js';
 import { activeMultiplier, DOUBLE_MULTS } from './doublepoints.js';
 import { bonusFor, MAX_BONUS } from './bonuschore.js';
 import { esc, jsq, validTime, validInterval, INTERVAL_MIN, INTERVAL_MAX, freqDays, cycleDays, daysSince, dueStatus, taskPoints, getWeekStart, localDateStr, prevScheduledStart, validEveryWeeks, isStaleDoneOnce, initialLastDone, CHORE_ICONS, TIMES_OF_DAY, validTimeOfDay, isOffNow, validDateStr, nextRotationPerson, awayNames, DAY_NAMES, nextStreak, isPausedNow, freezeCount, validPoints, POINTS_MIN, POINTS_MAX, validMinutes, MINUTES_MIN, MINUTES_MAX } from './utils.js';
+import { offerTickNote, cleanNote } from './ticknote.js';
 
 // Re-export for other modules
 export { dueStatus, taskPoints, freqDays };
@@ -341,6 +342,7 @@ async function submitForCheck(id, t, me, awardee) {
     } else {
       const at = Date.now(); // bonus and multiplier are fixed at the tick, so a later change can't cost the child points (#387)
       await patchTask(id, { checkPending: { by: awardee, at, bonus: bonusFor(t, new Date(at)), mult: activeMultiplier(state.doublePoints, new Date(at)) }, checkNote: null });
+      offerTickNote({ kind: 'check', taskId: id, taskName: t.name, person: awardee, at });
     }
   } catch (err) { showToast('Update failed: ' + (err.code || err.message)); }
 }
@@ -480,9 +482,11 @@ async function applyToggle(id, t, awardee, nowTs, isAdminFn, checkedBy, pending)
       });
     } catch (err) { showToast('Member update failed: ' + (err.code || err.message)); }
     // History
-    const histEntry  = { taskId: id, taskName: t.name, person: awardee, completedAt: nowTs, points: earned, ...(checkedBy ? { checkedBy } : {}) };
+    const note = pending ? cleanNote(pending.note) : '';
+    const histEntry  = { taskId: id, taskName: t.name, person: awardee, completedAt: nowTs, points: earned, ...(checkedBy ? { checkedBy } : {}), ...(note ? { note } : {}) };
     try {
       await appendHistory(histEntry);
+      if (!checkedBy) offerTickNote({ kind: 'history', taskId: id, taskName: t.name, person: awardee, at: nowTs }); // #476
     } catch (err) { showToast('History update failed: ' + (err.code || err.message)); }
   }
 }
