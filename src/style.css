@@ -277,6 +277,7 @@ body[data-reorder] .move-btns { display: flex; }
 #history-modal,
 #progress-modal,
 #fairness-modal,
+#shareout-modal,
 #datasize-modal,
 #week-modal,
 #swap-modal,
@@ -292,6 +293,8 @@ body[data-reorder] .move-btns { display: flex; }
 #history-modal.hidden,
 #progress-modal.hidden,
 #fairness-modal.hidden,
+#shareout-modal.hidden,
+#shareout-confirm.hidden,
 #datasize-modal.hidden,
 #week-modal.hidden,
 #swap-modal.hidden,
@@ -424,6 +427,11 @@ body[data-role="admin"] #btn-admin { display: flex; }
 /* TOAST */
 .toast { position: fixed; bottom: var(--space-lg); right: var(--space-lg); background: var(--done); color: #fff; font-size: 0.8rem; padding: var(--space-sm) 16px; border-radius: var(--radius-sm); opacity: 0; transform: translateY(8px); transition: all 0.25s; pointer-events: none; z-index: 100; }
 .toast.show { opacity: 1; transform: translateY(0); }
+#ticknote-bar { position: fixed; left: var(--space-md); right: var(--space-md); bottom: var(--space-md); max-width: 520px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: var(--space-sm) var(--space-md); box-shadow: 0 4px 16px rgba(0,0,0,0.18); z-index: 997; }
+#ticknote-bar.hidden { display: none; }
+#ticknote-bar label { font-size: 0.8rem; flex: 1 1 100%; }
+#ticknote-bar input { flex: 1 1 10rem; min-width: 0; height: 36px; font-size: 1rem; padding: 0 var(--space-sm); }
+.hist-note, .tc-note { font-style: italic; color: var(--muted); }
 #undo-toast { right: auto; left: 1.5rem; }
 #undo-toast.show { pointer-events: auto; }
 .undo-btn { background: none; border: none; padding: 4px 2px; font: inherit; color: #fff; text-decoration: underline; cursor: pointer; }
