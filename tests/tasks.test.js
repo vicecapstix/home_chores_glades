@@ -6,12 +6,13 @@ vi.mock('../src/firebase.js', () => ({
   writeState:    vi.fn().mockResolvedValue(undefined),
   patchTask:     vi.fn().mockResolvedValue(undefined),
   patchMember:   vi.fn().mockResolvedValue(undefined),
-  patchRoot:     vi.fn().mockResolvedValue(undefined),
+  patchRoot:     vi.fn().mockResolvedValue(undefined), resetTasks: vi.fn().mockResolvedValue(undefined),
   removeTask:    vi.fn().mockResolvedValue(undefined),
   restoreTask:   vi.fn().mockResolvedValue(undefined),
   patchSubtask:  vi.fn().mockResolvedValue(undefined),
   adjustMemberPoints: vi.fn().mockResolvedValue({ ok: true }),
   appendHistory: vi.fn().mockResolvedValue({ ok: true }),
+  claimTaskPerson: vi.fn().mockResolvedValue({ ok: true }), 
 }));
 
 vi.mock('../src/ui.js', () => ({
@@ -22,7 +23,7 @@ vi.mock('../src/undo.js', () => ({
   pushUndo: vi.fn(),
 }));
 
-import { adjustMemberPoints, appendHistory, writeState, patchTask, patchMember, patchRoot, removeTask } from '../src/firebase.js';
+import { adjustMemberPoints, appendHistory, writeState, patchTask, patchMember, patchRoot, resetTasks, removeTask, claimTaskPerson } from '../src/firebase.js';
 import { showToast } from '../src/ui.js';
 import { pushUndo } from '../src/undo.js';
 
@@ -82,7 +83,7 @@ describe('checkTaskResets', () => {
   it('patches the reset leaves when at least one task was reset', () => {
     state.tasks.t1 = makeTask({ done: true, lastDone: FIXED_DATE.getTime() - 8 * 86400000 });
     checkTaskResets();
-    expect(patchRoot).toHaveBeenCalledOnce();
+    expect(resetTasks).toHaveBeenCalledOnce();
   });
   it('does NOT reset a done task that is still within its period', () => {
     state.tasks.t1 = makeTask({ done: true, lastDone: FIXED_DATE.getTime() - 3 * 86400000 }); // 3d ago, weekly
@@ -241,7 +242,7 @@ describe('claimTask', () => {
   it('assigns the current member as the task owner', async () => {
     state.tasks.t1 = makeTask({ person: '' });
     await claimTask('t1', asAlice);
-    expect(patchTask).toHaveBeenCalledWith('t1', { person: 'Alice' });
+    expect(claimTaskPerson).toHaveBeenCalledWith('t1', 'Alice');
     expect(state.tasks.t1.person).toBe('Alice');
   });
   it('shows a toast and does not write when no member is logged in', async () => {

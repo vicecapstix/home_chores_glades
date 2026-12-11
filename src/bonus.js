@@ -20,7 +20,9 @@ export function validateBonus(amount, reason) {
 }
 
 // Admin gives (+) or takes (-) points outside chores. Atomic on the live
-// server value; a positive award also counts toward this week.
+// server value; awards and deductions both count toward this week (#221),
+// which the transaction keeps at 0 or above. Undo gives the week back only
+// what it actually moved (a deduction floored at 0 moved less than `amount`).
 export async function adjustBonus(name, amount, reason, isAdminFn, currentMemberFn, confirmFn = confirm) {
   if (READONLY || !isAdminFn()) return false;
   if (!state.members[name]) return false;
@@ -28,7 +30,7 @@ export async function adjustBonus(name, amount, reason, isAdminFn, currentMember
   reason = String(reason || '').trim();
   const bad = validateBonus(amount, reason);
   if (bad) { showToast(bad); return false; }
-  const opts = { pts: amount, count: 0, weekStart: getWeekStart(), countWeek: amount > 0 };
+  const opts = { pts: amount, count: 0, weekStart: getWeekStart(), countWeek: true };
   try {
     let r = await adjustMemberPoints(name, opts);
     if (!r.ok && r.reason === 'insufficient') {
@@ -36,13 +38,19 @@ export async function adjustBonus(name, amount, reason, isAdminFn, currentMember
       r = await adjustMemberPoints(name, { ...opts, allowNegative: true });
     }
     if (!r.ok) { showToast('Points update failed'); return false; }
+    const weekMoved = r.weekDelta ?? amount;
     const entry = { type: 'bonus', taskName: 'Bonus: ' + reason, person: name, points: amount, reason, by: currentMemberFn() || '', completedAt: Date.now() };
-    await appendHistory(entry);
+    // The points have moved by now; a failed log line must not look like a failed award
+    // (callers such as claim approval would retry and pay twice).
+    try { await appendHistory(entry); }
+    catch (err) { showToast('Points updated, but the history entry failed: ' + (err.code || err.message)); }
     pushUndo({
       label: (amount > 0 ? '+' : '') + amount + ' ' + name,
       verb: amount > 0 ? 'Awarded' : 'Deducted',
       undo: async () => {
-        await adjustMemberPoints(name, { ...opts, pts: -amount, allowNegative: true });
+        const back = await adjustMemberPoints(name, { ...opts, pts: -amount, weekPts: -weekMoved, allowNegative: true });
+        // Member gone or cached copy showing: the points did not move, so keep the history line and say so (#376).
+        if (!back || !back.ok) throw new Error(back && back.reason === 'missing' ? 'the member no longer exists' : 'not connected - try again');
         await removeHistoryEntry({ type: 'bonus', person: name, completedAt: entry.completedAt });
       },
     });

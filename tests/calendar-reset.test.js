@@ -3,7 +3,7 @@ import { state } from '../src/state.js';
 
 vi.mock('../src/firebase.js', () => ({
   writeState: vi.fn().mockResolvedValue(undefined), patchTask: vi.fn().mockResolvedValue(undefined),
-  patchMember: vi.fn().mockResolvedValue(undefined), patchRoot: vi.fn().mockResolvedValue(undefined),
+  patchMember: vi.fn().mockResolvedValue(undefined), resetTasks: vi.fn().mockResolvedValue(undefined),
   removeTask: vi.fn(), restoreTask: vi.fn(), patchSubtask: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock('../src/ui.js', () => ({ showToast: vi.fn() }));
@@ -45,6 +45,8 @@ describe('calendar-day resets (#102)', () => {
     vi.setSystemTime(L(2026, 10, 12, 23, 59));
     expect(dueStatus({ freq: 'daily', lastDone: done })).not.toBe('overdue');
     vi.setSystemTime(L(2026, 10, 13, 0, 1));
+    expect(dueStatus({ freq: 'daily', lastDone: done })).toBe('soon'); // due today (#222)
+    vi.setSystemTime(L(2026, 10, 14, 0, 1));
     expect(dueStatus({ freq: 'daily', lastDone: done })).toBe('overdue');
   });
   it('daysSince counts calendar days (also across DST changes)', () => {
