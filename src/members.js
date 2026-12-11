@@ -91,6 +91,10 @@ export async function removeMember(name, isAdminFn, currentMemberFn, onSelfRemov
   Object.entries(state.claims || {}).forEach(([id, c]) => {
     if (c && c.member === name) { delete state.claims[id]; paths['claims/' + id] = null; }
   });
+  // Reward ideas too: otherwise they count toward the 30-total cap with no owner (#464).
+  Object.entries(state.rewardIdeas || {}).forEach(([id, i]) => {
+    if (i && i.member === name) { delete state.rewardIdeas[id]; paths['rewardIdeas/' + id] = null; }
+  });
   try {
     await patchPaths(paths);
     for (const rid of freed) await releaseStock(rid).catch(() => showToast('Could not return a reserved copy to stock — fix the stock by hand'));
@@ -163,6 +167,9 @@ export function renamePaths(oldName, newName) {
   });
   Object.entries(state.claims || {}).forEach(([id, c]) => {
     if (c && c.member === oldName) paths['claims/' + id + '/member'] = newName;
+  });
+  Object.entries(state.rewardIdeas || {}).forEach(([id, i]) => { // keeps the per-member cap of 5 honest (#464)
+    if (i && i.member === oldName) paths['rewardIdeas/' + id + '/member'] = newName;
   });
   return paths;
 }
