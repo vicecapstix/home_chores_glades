@@ -6,10 +6,10 @@ vi.mock('../src/auth.js', () => ({ isAdmin: () => true }));
 vi.mock('../src/firebase.js', () => ({
   writeState: vi.fn().mockResolvedValue(undefined), patchTask: vi.fn().mockResolvedValue(undefined),
   patchMember: vi.fn(), patchPaths: vi.fn().mockResolvedValue(undefined),
-  patchRoot: vi.fn().mockResolvedValue(undefined), removeTask: vi.fn(), restoreTask: vi.fn(), patchSubtask: vi.fn(),
+  patchRoot: vi.fn().mockResolvedValue(undefined), resetTasks: vi.fn().mockResolvedValue(undefined), removeTask: vi.fn(), restoreTask: vi.fn(), patchSubtask: vi.fn(),
 }));
 vi.mock('../src/undo.js', () => ({ pushUndo: vi.fn() }));
-import { patchPaths, patchRoot } from '../src/firebase.js';
+import { patchPaths, resetTasks } from '../src/firebase.js';
 import * as ui from '../src/ui.js';
 import { checkTaskResets, addTask, saveTask } from '../src/tasks.js';
 import { dueStatus, freqLabel, validMonthDay, monthDayLabel, cycleDays, initialLastDone, weekPlan } from '../src/utils.js';
@@ -73,7 +73,7 @@ describe('due status (AC2)', () => {
     state.tasks = { a: mk({ done: true, lastDoneBy: 'Ann' }) };
     vi.setSystemTime(D(10, 14)); checkTaskResets(); expect(state.tasks.a.done).toBe(true);
     vi.setSystemTime(D(10, 15)); checkTaskResets(); expect(state.tasks.a.done).toBe(false);
-    expect(patchRoot).toHaveBeenCalledTimes(1);
+    expect(resetTasks).toHaveBeenCalledTimes(1);
   });
   it('a new chore starts on its next set day, not overdue', () => {
     const now = D(11, 3);

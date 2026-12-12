@@ -2,16 +2,17 @@ import { adjustBonus, BONUS_MAX, BONUS_REASON_MAX } from './bonus.js';
 import './style.css';
 
 import { onValue, ref } from 'firebase/database';
-import { watchConnection, markSynced, setPendingCount } from './connection.js';
+import { watchConnection, markSynced, isDisconnected, setPendingCount, setLastUpdated } from './connection.js';
 import { setPendingHandler, retrySync } from './pending.js';
 
 import { FB_URL, READONLY } from './config.js';
 import { state, getMembers, applySnapshot, migrateLegacyMembers } from './state.js';
 import { esc, jsq, avatarPrefix, AVATARS } from './utils.js';
 import { initFirebase, initAuth, describeAuthFailure, setWritesEnabled, setAuthChangeHandler, parentSignIn, parentSignOut } from './firebase.js';
-import { initModalBackButton, openModal, closeModal } from './modals.js';
+import { initModalBackButton, openModal, closeModal, anyModalOpen } from './modals.js';
 import { initDialogA11y, initCardArrowNav } from './a11y.js';
 import { popUndo } from './undo.js';
+import { initTextSize, cycleTextSize } from './textsize.js';
 import { openStarter, closeStarter, toggleStarterCat, addSelectedStarter } from './starter.js';
 
 import {
@@ -32,26 +33,33 @@ import {
 import {
   checkTaskResets,
   addTask, editTask, saveTask, monthDayOptions, approveCheck, sendBackCheck,
-  toggleTask, deleteTask,
+  toggleTask, deleteTask, duplicateTask,
   toggleSubtasks, toggleSubtask, addSubtask, removeSubtask,
   claimTask, moveTask, skipTask, clearDoneOnes,
 } from './tasks.js';
 
 import { setAway, clearAway, checkAwayExpiry, awayAdminHTML } from './away.js';
 import { setTeamGoal, clearTeamGoal, teamGoalAdminHTML } from './teamgoal.js';
+import { setPocketMoney, clearPocketMoney, markPaid, pocketMoneyAdminHTML, markPaidButtonHTML } from './pocketmoney.js';
 import { setDoublePoints, clearDoublePoints, doublePointsAdminHTML } from './doublepoints.js';
+import { setBirthday, birthdayAdminHTML } from './birthday.js';
+import { setBonusChore, clearBonusChore, bonusChoreAdminHTML } from './bonuschore.js';
+import { checkOffExpiry, switchOnNow } from './seasonal.js';
 import { checkPauseExpiry, renderPauseBanner, setPause, clearPause, pauseAdminHTML } from './pause.js';
 import { addMember, backfillColors, removeMember, toggleRole, toggleRoleInPanel, setAvatar, renameMember } from './members.js';
 
 import {
   initRender, render, cardHTML,
-  setFilter, setCatFilter, syncViewToMember,
+  setFilter, setCatFilter, setSearch, clearSearch, syncViewToMember,
   toggleSelectMode, toggleSelect,
   bulkAssign, bulkDelete,
   initMemberChipClicks,
 } from './render.js';
 
 import { initNotifications, enableNotifications } from './notifications.js';
+import { toggleQuietHours } from './quiethours.js';
+import { chooseMorning } from './morning.js';
+import { cycleHeadsUp } from './headsup.js';
 
 // ── Bound session helpers ─────────────────────────────────────────────────────
 const _isAdmin       = () => isAdmin();
@@ -59,6 +67,7 @@ const _currentMember = () => currentMember();
 
 // ── Init render with session helpers ──────────────────────────────────────────
 initRender(_isAdmin, _currentMember);
+initHistory(_isAdmin);
 
 // ── READONLY mode setup ───────────────────────────────────────────────────────
 if (READONLY) {
@@ -69,26 +78,45 @@ if (READONLY) {
 }
 
 import { initTvMode, initTvCycle, refreshTvCycle } from './tv.js';
+import { initTvScroll } from './tvscroll.js';
 import { leaderboardHTML } from './ui.js';
 import { startRollover } from './rollover.js';
-import { registerServiceWorker } from './pwa.js';
+import { registerServiceWorker, watchForUpdates, reloadWhenIdle } from './pwa.js';
 import { initInstall, installApp, dismissIosHint } from './install.js';
 import { downloadBackup } from './backup.js';
 import { downloadChores, prepareChoreUpload, cancelChoreUpload, confirmChoreUpload } from './chorefile.js';
 import { prepareRestore, onRestoreInput, cancelRestore, confirmRestore } from './restore.js';
 import { printChart } from './printchart.js';
 import { saveSnapshot, loadSnapshot, clearSnapshot, setCacheBanner } from './cache.js';
-import { openHistory, setHistoryFilter, historyFilterClick, historyOptChange } from './history.js';
+import { openHistory, setHistoryFilter, historyFilterClick, historyOptChange, initHistory } from './history.js';
+import { cheerClick, hideCheer } from './cheer.js';
 import { openProgress } from './progress.js';
+import { progCalNav, progCalPick } from './progresscal.js';
 import { openFairness } from './fairness.js';
-import { openWeek } from './week.js';
+import { initTickNote, saveTickNote, hideTickNote } from './ticknote.js';
+import { openShareOut, confirmShareOut } from './shareout.js';
+import { openDataSize } from './datasize.js';
+import { openWeek, stepWeek } from './week.js';
+import { hideMyDone } from './mydone.js';
+import { dismissBackupReminder } from './backupreminder.js';
+import { downloadWeekIcs } from './weekics.js';
 import { openToCheck } from './tocheck.js';
 import { requestReward, decideRequest, markGiven } from './redemptions.js';
 import { submitClaim, decideClaim } from './claims.js';
-import { rewardsHTML, openRewards, saveReward, editReward, deleteReward, cancelRewardEdit, refreshRewards, setGoalFor, pickGoalTarget } from './rewards.js';
-registerServiceWorker();
+import { suggestIdea, dismissIdea } from './rewardideas.js';
+import { acceptSwap, declineSwap, openSwapPicker, submitSwapPicker } from './swaps.js';
+import { sendNudge, dismissNudge } from './nudges.js';
+import { rewardsHTML, openRewards, saveReward, editReward, addFromIdea, deleteReward, cancelRewardEdit, refreshRewards, setGoalFor, pickGoalTarget } from './rewards.js';
+registerServiceWorker().then(reg => watchForUpdates({ // new version (#312): TV reloads itself when idle, phones get a banner
+  reg,
+  onUpdate: tag => READONLY
+    ? reloadWhenIdle(tag, { busy: anyModalOpen, reload: () => location.reload() })
+    : document.getElementById('update-banner')?.classList.remove('hidden'),
+}));
+window.refreshApp = function() { location.reload(); };
 initInstall();
 initTvMode();
+initTvScroll(); // TV: slow auto-scroll of sections that don't fit (#400)
 initTvCycle(name => name === 'leaderboard'
   ? '<h3>This week</h3>' + leaderboardHTML('week') + '<h3>Last week</h3>' + leaderboardHTML('lastweek')
   : rewardsHTML(state.rewards, false));
@@ -96,6 +124,7 @@ startRollover(render);
 
 // ── Theme sync on load ────────────────────────────────────────────────────────
 syncThemeButton();
+initTextSize();
 
 // ── Modal back-button support ─────────────────────────────────────────────────
 initModalBackButton();
@@ -110,7 +139,8 @@ initCardArrowNav();
   if (cached) {
     setWritesEnabled(false);
     applySnapshot({ ...cached, members: migrateLegacyMembers(cached.members) });
-    setCacheBanner(true);
+    setCacheBanner(true, document, cached.savedAt);
+    setLastUpdated(cached.savedAt);
     render();
     renderPauseBanner();
   }
@@ -135,16 +165,23 @@ initCardArrowNav();
       rewards:   val.rewards   || {},
       redemptions: val.redemptions || {},
       claims: val.claims || {},
+      swaps: val.swaps || {},
+      nudges: val.nudges || {},
+      rewardIdeas: val.rewardIdeas || {},
       pause: val.pause || null,
       teamGoal: val.teamGoal || null,
       doublePoints: val.doublePoints || null,
+      bonusChore: val.bonusChore || null,
+      pocketMoney: val.pocketMoney || null,
     });
 
     setWritesEnabled(true);
     setCacheBanner(false);
-    saveSnapshot(state);
+    // Local-write echoes while offline are not server data: keep the cache savedAt (#310).
+    if (!isDisconnected()) saveSnapshot(state);
     checkPauseExpiry();
     checkAwayExpiry();
+    checkOffExpiry();
     checkTaskResets();
     render();
     renderPauseBanner();
@@ -175,7 +212,7 @@ initCardArrowNav();
 })();
 
 // ── DOM event listeners ───────────────────────────────────────────────────────
-document.getElementById('new-freq').addEventListener('change', e => { document.getElementById('new-days').classList.toggle('hidden', e.target.value !== 'weekdays'); document.getElementById('new-interval').classList.toggle('hidden', e.target.value !== 'interval'); document.getElementById('new-monthday').classList.toggle('hidden', e.target.value !== 'monthly'); });
+document.getElementById('new-freq').addEventListener('change', e => { document.getElementById('new-days').classList.toggle('hidden', e.target.value !== 'weekdays'); document.getElementById('new-everyweeks').classList.toggle('hidden', e.target.value !== 'weekdays'); document.getElementById('new-interval').classList.toggle('hidden', e.target.value !== 'interval'); document.getElementById('new-monthday').classList.toggle('hidden', e.target.value !== 'monthly'); });
 document.getElementById('new-monthday').innerHTML = monthDayOptions('');
 document.getElementById('new-task').addEventListener('keydown', e => { if (e.key === 'Enter') addTask(_isAdmin); });
 document.getElementById('new-member').addEventListener('keydown', e => { if (e.key === 'Enter') addMember(_isAdmin); });
@@ -210,6 +247,7 @@ window.switchUser    = ()    => switchUser(window._fcLoginCallback);
 window.installApp     = ()    => installApp();
 window.dismissIosHint = ()   => dismissIosHint();
 window.toggleTheme   = ()    => toggleTheme();
+window.cycleTextSize = ()    => cycleTextSize();
 window.toggleNewNote = function() {
   const ta = document.getElementById('new-notes');
   ta.style.display = ta.style.display === 'none' ? '' : 'none';
@@ -218,6 +256,9 @@ window.toggleNewNote = function() {
 
 // Tasks
 window.enableNotifications = () => enableNotifications();
+window.chooseMorning = () => chooseMorning();
+window.cycleHeadsUp = () => cycleHeadsUp();
+window.toggleQuietHours = () => toggleQuietHours();
 window.addTask       = ()         => addTask(_isAdmin);
 window.approveCheck  = id         => approveCheck(id, _isAdmin, _currentMember);
 window.sendBackCheck = id         => { const r = window.prompt('Why not yet? (optional, up to 100 characters)', ''); if (r !== null) sendBackCheck(id, r, _isAdmin); };
@@ -231,8 +272,10 @@ window.cancelEdit    = function(id) {
 window.retrySync = id => retrySync(id);
 window.toggleTask    = id         => toggleTask(id, _currentMember, _isAdmin);
 window.deleteTask    = id         => deleteTask(id, _isAdmin);
+window.duplicateTask = id         => duplicateTask(id, _isAdmin);
 window.moveTask      = (id, dir)  => moveTask(id, dir, _isAdmin);
 window.clearDoneOnes = ()         => clearDoneOnes(_isAdmin);
+window.switchOnNow  = id         => switchOnNow(id, _isAdmin);
 window.skipTask      = id         => skipTask(id, _isAdmin);
 window.toggleReorder = ()         => {
   const on = document.body.toggleAttribute('data-reorder');
@@ -250,6 +293,8 @@ window.popUndo        = ()        => popUndo();
 // Filters
 window.setFilter     = f          => setFilter(f);
 window.setCatFilter  = c          => setCatFilter(c);
+window.setSearch     = q          => setSearch(q);
+window.clearSearch   = ()         => clearSearch();
 
 // Select / Bulk
 window.toggleSelectMode = ()      => toggleSelectMode();
@@ -283,25 +328,32 @@ window.openAdminPanel = function() {
         '<option value="">No avatar</option>' +
         AVATARS.map(a => '<option value="' + a + '"' + (state.members[m]?.avatar === a ? ' selected' : '') + '>' + a + '</option>').join('') +
       '</select>' +
+      birthdayAdminHTML(m) +
       '<span class="admin-member-role' + (isAdm ? ' is-admin' : '') + '">' + (isAdm ? '👑 Admin' : 'Member') + '</span>' +
       '<button class="btn-sm" onclick="window.toggleRoleInPanel(\'' + jsq(m) + '\')">Toggle</button>' +
       '<button class="btn-sm" aria-label="Rename ' + esc(m) + '" onclick="window.renameMember(\'' + jsq(m) + '\')">Rename</button>' +
       '<button class="btn-sm" onclick="window.closeAdminPanel();window.openSetPin(\'' + jsq(m) + '\')">Set PIN</button>' +
       '<button class="btn-sm" aria-label="Progress for ' + esc(m) + '" onclick="window.closeAdminPanel();window.openProgress(\'' + jsq(m) + '\')">Progress</button>' +
-      '<button class="btn-sm" aria-label="Adjust points for ' + esc(m) + '" onclick="window.adjustBonus(\'' + jsq(m) + '\')">± Points</button>' +
+      '<button class="btn-sm" aria-label="Adjust points for ' + esc(m) + '" onclick="window.adjustBonus(\'' + jsq(m) + '\')">± Points</button>' + markPaidButtonHTML(m) +
       '</div>';
-  }).join('') + pauseAdminHTML() + awayAdminHTML() + teamGoalAdminHTML() + doublePointsAdminHTML();
+  }).join('') + pauseAdminHTML() + awayAdminHTML() + teamGoalAdminHTML() + doublePointsAdminHTML() + bonusChoreAdminHTML() + pocketMoneyAdminHTML();
   document.getElementById('admin-parent-in').classList.toggle('hidden', !!state.parentEmail);
   document.getElementById('admin-parent-out').classList.toggle('hidden', !state.parentEmail);
   openModal('admin-panel-modal');
 };
+window.setBirthday = (name, v) => setBirthday(name, v, _isAdmin);
 window.setPause = () => { const el = document.getElementById('pause-until'); return setPause(el && el.value, _isAdmin, _currentMember).then(() => window.openAdminPanel()); };
 window.setAway = () => setAway(document.getElementById('away-member')?.value, document.getElementById('away-until')?.value, _isAdmin).then(ok => ok && window.openAdminPanel());
 window.clearAway = name => clearAway(name, _isAdmin).then(ok => ok && window.openAdminPanel());
 window.setTeamGoal = () => setTeamGoal(document.getElementById('tg-points')?.value, document.getElementById('tg-reward')?.value, _isAdmin).then(ok => ok && window.openAdminPanel());
 window.clearTeamGoal = () => clearTeamGoal(_isAdmin).then(ok => ok && window.openAdminPanel());
 window.setDoublePoints = () => setDoublePoints(document.getElementById('dp-date')?.value, document.getElementById('dp-mult')?.value, _isAdmin).then(ok => ok && window.openAdminPanel());
+window.setPocketMoney = () => setPocketMoney(document.getElementById('pm-pts')?.value, document.getElementById('pm-amount')?.value, _isAdmin).then(ok => ok && window.openAdminPanel());
+window.clearPocketMoney = () => clearPocketMoney(_isAdmin).then(ok => ok && window.openAdminPanel());
+window.markPaid = name => markPaid(name, _isAdmin, _currentMember).then(ok => ok && window.openAdminPanel());
 window.clearDoublePoints = () => clearDoublePoints(_isAdmin).then(ok => ok && window.openAdminPanel());
+window.setBonusChore = () => setBonusChore(document.getElementById('bc-task')?.value, document.getElementById('bc-extra')?.value, _isAdmin).then(ok => ok && window.openAdminPanel());
+window.clearBonusChore = () => clearBonusChore(_isAdmin).then(ok => ok && window.openAdminPanel());
 window.clearPause = () => clearPause(_isAdmin).then(() => window.openAdminPanel());
 // Parent sign in (#97)
 window.openParentSignIn = function() {
@@ -342,6 +394,7 @@ window.clearSavedData = function() {
   showToast('Saved data cleared on this device');
 };
 window.downloadBackup = function() { downloadBackup(_isAdmin); };
+window.dismissBackupReminder = function() { dismissBackupReminder(); };
 window.pickRestoreFile = function() { if (READONLY || !_isAdmin()) return; document.getElementById('restore-file').click(); };
 window.onRestoreFile = function(inp) { const f = inp.files && inp.files[0]; inp.value = ''; return prepareRestore(f, _isAdmin); };
 window.downloadChores = function() { downloadChores(_isAdmin); };
@@ -396,18 +449,37 @@ window.exportCSV     = (f,t)      => exportCSV(f, t);
 window.openHistory      = ()      => openHistory();
 window.setHistoryFilter = m       => setHistoryFilter(m);
 window.historyFilterClick = e    => historyFilterClick(e);
+window.cheerClick = e => cheerClick(e, _isAdmin, _currentMember);
+window.hideCheer = () => hideCheer();
 window.historyOptChange = el     => historyOptChange(el);
 
 // My progress (read-only; members see their own, admins anyone's — enforced in progress.js)
 window.openFairness = () => openFairness(_isAdmin);
+initTickNote(_currentMember);
+window.saveTickNote = () => saveTickNote();
+window.hideTickNote = hideTickNote;
+window.openShareOut = () => openShareOut(_isAdmin);
+window.confirmShareOut = () => confirmShareOut(_isAdmin);
+window.openDataSize = () => openDataSize(_isAdmin);
 window.openProgress = name => openProgress(name || _currentMember(), _isAdmin, _currentMember);
+window.progCalNav = d => progCalNav(d);
+window.progCalPick = d => progCalPick(d);
 // Week planner (read-only)
 window.openWeek = () => openWeek();
+window.stepWeek = d => stepWeek(d);
+window.hideMyDone = () => hideMyDone();
+window.downloadWeekIcs = () => downloadWeekIcs();
+window.openSwap = id => openSwapPicker(id, _currentMember);
+window.submitSwap = () => submitSwapPicker(_currentMember);
+window.acceptSwap = id => acceptSwap(id, _currentMember);
+window.declineSwap = id => declineSwap(id, _currentMember);
+window.nudgeTask = id => sendNudge(id, _isAdmin, _currentMember);
+window.dismissNudge = id => dismissNudge(id, _currentMember);
 window.openToCheck = () => openToCheck(_isAdmin);
 
 // Rewards catalog (everyone can browse; admin-only edits are guarded in rewards.js)
 window.openRewards       = ()     => openRewards(_isAdmin, _currentMember);
-window.requestReward     = id     => requestReward(id, _currentMember);
+window.requestReward     = id     => requestReward(id, _currentMember, document.getElementById('reward-note')?.value);
 window.approveRedemption = id     => decideRequest(id, 'approved', _isAdmin, _currentMember);
 window.denyRedemption    = id     => decideRequest(id, 'denied', _isAdmin, _currentMember);
 window.markRewardGiven   = id     => markGiven(id, _isAdmin, _currentMember);
@@ -417,6 +489,12 @@ window.submitClaim       = async  () => {
 };
 window.approveClaim      = async id => { await decideClaim(id, 'approved', document.getElementById('claim-pts-' + id)?.value, _isAdmin, _currentMember); refreshRewards(_isAdmin); };
 window.denyClaim         = async id => { await decideClaim(id, 'denied', undefined, _isAdmin, _currentMember); refreshRewards(_isAdmin); };
+window.suggestIdea       = async  () => {
+  const n = document.getElementById('idea-name'), t = document.getElementById('idea-note');
+  if (await suggestIdea(n.value, t.value, _currentMember)) { n.value = ''; t.value = ''; refreshRewards(_isAdmin); }
+};
+window.dismissIdea       = async id => { if (await dismissIdea(id, _isAdmin)) refreshRewards(_isAdmin); };
+window.addIdeaAsReward   = id     => addFromIdea(id, _isAdmin);
 window.saveReward        = ()     => saveReward(_isAdmin);
 window.editReward        = id     => editReward(id, _isAdmin);
 window.deleteReward      = id     => deleteReward(id, _isAdmin);
