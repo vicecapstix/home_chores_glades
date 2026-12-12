@@ -247,6 +247,7 @@ Every piece of user-supplied data injected into `innerHTML` or an `onclick` stri
   name,
   freq,          // 'daily'|'weekdays'|'weekly'|'fortnightly'|'monthly'|'once'|'interval'
   intervalDays,  // whole days between resets, only used when freq === 'interval' ("Every N days")
+  monthDay,      // 1-28 or 'last', only used when freq === 'monthly' (set day of the month; omitted = a month after last done)
   days,          // number[] 0-6 (Sun=0), only used when freq === 'weekdays'
   everyWeeks,    // 2-4: weekdays chore repeats every N weeks (omitted = every week); off-weeks are never due and don't reset (weekIsOn() in src/utils.js)
   weekAnchor,    // Monday YYYY-MM-DD of an "on" week, set when saved with everyWeeks >= 2 (omitted otherwise)

@@ -6,7 +6,7 @@ import { patchPaths } from './firebase.js';
 import { showToast } from './ui.js';
 import { openModal, closeModal } from './modals.js';
 import { makeTask } from './starter.js';
-import { CHORE_ICONS, validTimeOfDay, validEveryWeeks, esc, localDateStr, validInterval, validTime, validPoints, validMinutes, validDateStr, parseLocalDate } from './utils.js';
+import { CHORE_ICONS, validTimeOfDay, validEveryWeeks, esc, localDateStr, validInterval, validMonthDay, validTime, validPoints, validMinutes, validDateStr, parseLocalDate } from './utils.js';
 
 export const CHORE_FILE_KIND = 'familyflow-chores';
 export const MAX_CHORES = 200, MAX_FILE_BYTES = 200 * 1024;
@@ -27,6 +27,7 @@ export function buildChoreFile(tasks = state.tasks, now = new Date()) {
       ...(t.freq === 'weekdays' ? { days: (t.days || []).map(Number) } : {}),
       ...(t.freq === 'weekdays' && validEveryWeeks(t.everyWeeks) > 1 ? { everyWeeks: validEveryWeeks(t.everyWeeks) } : {}),
       ...(t.freq === 'interval' ? { intervalDays: t.intervalDays } : {}),
+      ...(t.freq === 'monthly' && validMonthDay(t.monthDay) ? { monthDay: validMonthDay(t.monthDay) } : {}),
       ...(t.freq === 'once' && t.dueDate ? { dueDate: t.dueDate } : {}),
       ...(t.dueTime ? { dueTime: t.dueTime } : {}),
       ...(t.needsCheck ? { needsCheck: true } : {}),
@@ -75,6 +76,7 @@ function checkChore(c, out) {
     if (Number.isInteger(c.everyWeeks) && validEveryWeeks(c.everyWeeks) > 1) out.everyWeeks = c.everyWeeks; // 2-4 only; other values ignored (#314)
   }
   if (c.freq === 'interval') { if (!validInterval(c.intervalDays)) return 'Interval must be a whole number of days from 2 to 60'; out.intervalDays = validInterval(c.intervalDays); }
+  if (c.freq === 'monthly' && c.monthDay !== undefined) { if (!validMonthDay(c.monthDay)) return 'Month day must be 1-28 or last'; out.monthDay = validMonthDay(c.monthDay); }
   if (c.freq === 'once' && c.dueDate) { if (!isRealDate(c.dueDate)) return 'Due date must be a real date (YYYY-MM-DD)'; out.dueDate = c.dueDate; }
   if (CHORE_ICONS.includes(c.icon)) out.icon = c.icon; // fixed list only (#257)
   if (Number.isInteger(c.pointsOverride) && validPoints(c.pointsOverride)) out.pointsOverride = c.pointsOverride; // 1-50 only (#313)
