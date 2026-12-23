@@ -88,3 +88,34 @@ describe('TV (READONLY) render of groups and the Now chip (#298)', () => {
     for (const f of Object.values(fb)) expect(f).not.toHaveBeenCalled();
   });
 });
+
+describe('TV shows only the Now chip and starts on Now (#298, option a)', () => {
+  it('the TV filter row has the Now chip and no status or category pills', async () => {
+    vi.useFakeTimers(); vi.setSystemTime(at(7));
+    state.members = { Al: { name: 'Al', role: 'admin' } };
+    state.tasks = { a: { id: 'a', name: 'A', freq: 'daily', done: false, person: '', order: 1, difficulty: 'easy', category: 'Kitchen' } };
+    document.body.innerHTML = '<div id="filters"></div><div id="task-list"></div><div id="member-chips"></div><select id="new-person"></select>' +
+      '<i id="h-total"></i><i id="h-done"></i><i id="h-overdue"></i><i id="h-pct"></i><div id="prog"></div><div id="double-banner" class="hidden"></div>';
+    render();
+    const pills = [...document.querySelectorAll('#filters .filter-pill')].map(b => b.textContent);
+    expect(pills.length).toBe(1);
+    expect(pills[0]).toContain('Now');
+  });
+
+  it('a fresh TV screen starts on the Now filter', async () => {
+    vi.resetModules();
+    vi.useFakeTimers(); vi.setSystemTime(at(15));
+    const { state: st } = await import('../src/state.js');
+    const r = await import('../src/render.js');
+    r.initRender(() => false, () => '');
+    st.members = { Al: { name: 'Al', role: 'admin' } };
+    const mk = (id, name, tod) => ({ id, name, freq: 'daily', done: false, person: '', order: 1, difficulty: 'easy', ...(tod ? { timeOfDay: tod } : {}) });
+    st.tasks = { a: mk('a', 'MorningJob', 'morning'), b: mk('b', 'AfterJob', 'afternoon') };
+    document.body.innerHTML = '<div id="filters"></div><div id="task-list"></div><div id="member-chips"></div><select id="new-person"></select>' +
+      '<i id="h-total"></i><i id="h-done"></i><i id="h-overdue"></i><i id="h-pct"></i><div id="prog"></div><div id="double-banner" class="hidden"></div>';
+    r.render();
+    const t = document.getElementById('task-list').textContent;
+    expect(t).toContain('AfterJob'); expect(t).not.toContain('MorningJob');
+    expect(document.querySelector('#filters .filter-pill.active').textContent).toContain('Now');
+  });
+});
