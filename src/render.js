@@ -29,7 +29,7 @@ export function initRender(isAdminFn, currentMemberFn) {
 }
 
 // ── Filter / select state ─────────────────────────────────────────────────────
-let filter     = 'all';
+let filter     = READONLY ? 'now' : 'all'; // the TV starts on Now (#298)
 let filterCat  = '';
 let searchQ    = ''; // chore search text (#354), render-time only
 let selectMode = false;
@@ -281,7 +281,7 @@ function _renderFilters() {
   const counts = {};
   for (const k of ['all', 'pending', 'overdue', 'done', 'mine', 'now']) counts[k] = inCat.filter(t => _statusPass(k, t)).length;
   const me = !READONLY && _currentMember();
-  const defs = [
+  const defs = READONLY ? [] : [
     ...(me ? [{ k: 'mine', label: 'Mine' }] : []),
     { k: 'all',     label: 'All' },
     { k: 'pending', label: 'Pending' },
@@ -295,7 +295,7 @@ function _renderFilters() {
   // "Now" (#298): this part of the day's chores plus those with no time of day; shown on the TV too (display only).
   html += '<button class="filter-pill' + (filter === 'now' ? ' active' : '') + '" aria-pressed="' + (filter === 'now') + '" onclick="window.setFilter(\'now\')">Now<span class="count">' + counts.now + '</span></button>';
   if (me) html += '<button class="filter-pill" aria-label="My progress" onclick="window.openProgress()">📈 My progress</button>';
-  const cats = [...new Set(tasks.map(t => t.category).filter(Boolean))].sort();
+  const cats = READONLY ? [] : [...new Set(tasks.map(t => t.category).filter(Boolean))].sort(); // TV: Now chip only (#298)
   if (cats.length) {
     html += '<span style="width:1px;background:var(--border);margin:0 4px;align-self:stretch;flex-shrink:0;display:inline-block;"></span>';
     html += cats.map(c =>
