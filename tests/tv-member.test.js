@@ -83,6 +83,18 @@ describe('render on the readonly tablet (#398)', () => {
     const html = document.getElementById('tv-tomorrow').innerHTML;
     expect(html).toContain('Bo job'); expect(html).toContain('Anyone job'); expect(html).not.toContain('Cy job');
   });
+  it('the Next up strip only shows that member\'s chores and Anyone chores', async () => {
+    const { state, tv } = await setup('Bo');
+    document.body.innerHTML += '<div id="tv-next"></div>';
+    const yesterday = new Date(2026, 10, 22, 12).getTime();
+    state.tasks = {
+      b: { id: 'b', name: 'Cy job', freq: 'daily', person: 'Cy', dueTime: '15:00', done: false, lastDone: yesterday, subtasks: {} },
+      a: { id: 'a', name: 'Bo job', freq: 'daily', person: 'Bo', dueTime: '17:00', done: false, lastDone: yesterday, subtasks: {} },
+    };
+    tv.renderTvNext(new Date(2026, 10, 23, 10, 0).getTime());
+    const html = document.getElementById('tv-next').innerHTML;
+    expect(html).toContain('Bo job'); expect(html).not.toContain('Cy job');
+  });
   it('unknown name falls back to the full strip', async () => {
     const { tv } = await setup('Nobody');
     tv.renderTvStrip();
