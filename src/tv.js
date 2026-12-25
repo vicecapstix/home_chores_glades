@@ -207,6 +207,6 @@ export function renderTvNext(now = Date.now()) {
   if (!READONLY) return;
   const el = document.getElementById('tv-next');
   if (!el) return;
-  const html = tvNextHTML(state.tasks, now);
+  const html = tvNextHTML(tvMemberTasks(Object.values(state.tasks || {}), tvMember()), now); // one-member view: only theirs + Anyone (#398)
   if (el.innerHTML !== html) el.innerHTML = html; // the 1-min rollover tick calls this; skip no-op rewrites
 }
