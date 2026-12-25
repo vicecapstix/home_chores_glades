@@ -26,7 +26,7 @@ A real-time chore tracker for families — assign tasks, track progress, earn po
 - **Chore search** — type in the search box to narrow the chore list by name; Esc clears it
 - **Theme** — Auto (follows the device), Light or Dark, from the header button
 - **Text size** — Normal, Large or Extra large from the header button, saved on that device only. On the TV add `?text=large` (or `xl`) to the URL
-- **Chore frequencies** — daily, specific weekdays, weekly, fortnightly, monthly, **Every N days**, or a one-off task with a due date; optional due time
+- **Chore frequencies** — daily, specific weekdays, weekly, fortnightly, monthly (optionally on a set day: the 1st to 28th, or the last day), **Every N days**, or a one-off task with a due date; optional due time
 - **Time of day** — an optional Morning, After school or Evening label on a chore, shown as a tag on its card
 - **Chore minutes** — an optional "about N min" estimate (1-180) on a chore, shown as a tag on its card and totalled in This week. Display only: it never changes points
 - **Switch off until** — admins can switch a chore off for the season: it is never due and does not reset until the date passes, then it switches back on by itself
