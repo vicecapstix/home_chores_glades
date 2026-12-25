@@ -12,7 +12,7 @@ import { renderDoublePointsBanner, activeMultiplier } from './doublepoints.js';
 import { renderBirthdayBanner } from './birthday.js';
 import { bonusFor } from './bonuschore.js';
 import { owedHTML } from './pocketmoney.js';
-import { awayText, esc, num, jsq, taskPoints, avatarPrefix, validTime, dueStatus, freqLabel, rotationTag, isMine, isSkipped, localDateStr, doneAgoLabel, currentStreak, iconPrefix, minutesLabel, timeOfDayLabel, isOffNow, parseLocalDate, goalHTML, isStaleDoneOnce, viewFromSearch, freezeTag, lateLabel } from './utils.js';
+import { awayText, esc, num, jsq, taskPoints, avatarPrefix, validTime, dueStatus, freqLabel, rotationTag, isMine, isSkipped, localDateStr, doneAgoLabel, currentStreak, iconPrefix, minutesLabel, timeOfDayLabel, inNowSlot, todRank, isOffNow, parseLocalDate, goalHTML, isStaleDoneOnce, viewFromSearch, freezeTag, lateLabel } from './utils.js';
 import { pColor } from './ui.js';
 import { renderSwaps, canOfferSwap } from './swaps.js';
 import { renderNudges, canNudge } from './nudges.js';
@@ -29,7 +29,7 @@ export function initRender(isAdminFn, currentMemberFn) {
 }
 
 // ── Filter / select state ─────────────────────────────────────────────────────
-let filter     = 'all';
+let filter     = READONLY ? 'now' : 'all'; // the TV starts on Now (#298)
 let filterCat  = '';
 let searchQ    = ''; // chore search text (#354), render-time only
 let selectMode = false;
@@ -268,6 +268,7 @@ function _statusPass(k, t) {
   if (k === 'pending') return !t.done;
   if (k === 'overdue') return dueStatus(t) === 'overdue';
   if (k === 'done') return !!t.done;
+  if (k === 'now') return inNowSlot(t);
   return true;
 }
 
@@ -278,9 +279,9 @@ function _renderFilters() {
   // Status pill counts respect the active category; category counts respect the active status.
   const inCat = filterCat ? tasks.filter(t => t.category === filterCat) : tasks;
   const counts = {};
-  for (const k of ['all', 'pending', 'overdue', 'done', 'mine']) counts[k] = inCat.filter(t => _statusPass(k, t)).length;
+  for (const k of ['all', 'pending', 'overdue', 'done', 'mine', 'now']) counts[k] = inCat.filter(t => _statusPass(k, t)).length;
   const me = !READONLY && _currentMember();
-  const defs = [
+  const defs = READONLY ? [] : [
     ...(me ? [{ k: 'mine', label: 'Mine' }] : []),
     { k: 'all',     label: 'All' },
     { k: 'pending', label: 'Pending' },
@@ -291,8 +292,10 @@ function _renderFilters() {
     '<button class="filter-pill' + (filter === d.k ? ' active' : '') + '" aria-pressed="' + (filter === d.k) + '" onclick="window.setFilter(\'' + d.k + '\')">' +
     d.label + '<span class="count">' + counts[d.k] + '</span></button>'
   ).join('');
+  // "Now" (#298): this part of the day's chores plus those with no time of day; shown on the TV too (display only).
+  html += '<button class="filter-pill' + (filter === 'now' ? ' active' : '') + '" aria-pressed="' + (filter === 'now') + '" onclick="window.setFilter(\'now\')">Now<span class="count">' + counts.now + '</span></button>';
   if (me) html += '<button class="filter-pill" aria-label="My progress" onclick="window.openProgress()">📈 My progress</button>';
-  const cats = [...new Set(tasks.map(t => t.category).filter(Boolean))].sort();
+  const cats = READONLY ? [] : [...new Set(tasks.map(t => t.category).filter(Boolean))].sort(); // TV: Now chip only (#298)
   if (cats.length) {
     html += '<span style="width:1px;background:var(--border);margin:0 4px;align-self:stretch;flex-shrink:0;display:inline-block;"></span>';
     html += cats.map(c =>
@@ -345,12 +348,12 @@ function _renderTasks() {
   const stale = tasks.filter(t => isStaleDoneOnce(t)).sort((a, b) => (b.lastDone || 0) - (a.lastDone || 0));
   tasks = tasks.filter(t => !isStaleDoneOnce(t));
 
-  const available = tasks.filter(t => !t.done && !t.person).sort((a, b) => (a.order || 0) - (b.order || 0));
+  const available = tasks.filter(t => !t.done && !t.person).sort((a, b) => todRank(a) - todRank(b) || (a.order || 0) - (b.order || 0));
   const rest      = tasks.filter(t => t.done || t.person);
   const statusOrder = { overdue: 0, soon: 1, ok: 2, done: 3 };
   rest.sort((a, b) => {
     const sd = (statusOrder[dueStatus(a)] || 2) - (statusOrder[dueStatus(b)] || 2);
-    return sd !== 0 ? sd : (a.order || 0) - (b.order || 0);
+    return sd !== 0 ? sd : todRank(a) - todRank(b) || (a.order || 0) - (b.order || 0);
   });
 
   const sections = { available, overdue: [], soon: [], ok: [], done: [] };
