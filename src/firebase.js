@@ -82,26 +82,6 @@ export function describeAuthFailure(res) {
 
 // ── Write helpers ─────────────────────────────────────────────────────────────
 
-export async function writeState() {
-  if (READONLY || !_db || !_live) return;
-  try {
-    await set(ref(_db, 'state'), {
-      members:   Object.keys(state.members).length   ? state.members   : null,
-      tasks:     Object.keys(state.tasks).length     ? state.tasks     : null,
-      history:   state.history.length                ? state.history   : null,
-      nextId:    state.nextId,
-      templates: Object.keys(state.templates || {}).length ? state.templates : null,
-      rewards:   Object.keys(state.rewards   || {}).length ? state.rewards   : null,
-      redemptions: Object.keys(state.redemptions || {}).length ? state.redemptions : null,
-      claims:    Object.keys(state.claims || {}).length ? state.claims : null,
-      swaps:     Object.keys(state.swaps || {}).length ? state.swaps : null,
-      pause:     state.pause || null,
-    });
-  } catch (err) {
-    throw err; // callers handle with showToast
-  }
-}
-
 export async function patchTask(id, fields) {
   if (READONLY || !_db || !_live) return;
   await trackWrite(id, () => update(ref(_db, 'state/tasks/' + id), fields));
