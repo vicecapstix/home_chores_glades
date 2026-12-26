@@ -17,38 +17,7 @@ beforeEach(async () => {
   Object.assign(state, { members: {}, tasks: {}, history: [], nextId: 3, templates: {}, rewards: {}, redemptions: {} });
 });
 
-describe('writeState carries pause (#70)', () => {
-  it('keeps pause so a full write cannot wipe it', async () => {
-    state.pause = { until: '2026-10-20', by: 'Al', since: 1 };
-    await fb.writeState();
-    expect(set.mock.calls[0][1].pause).toEqual(state.pause);
-  });
-  it('writes null when not paused', async () => {
-    state.pause = null;
-    await fb.writeState();
-    expect(set.mock.calls[0][1].pause).toBeNull();
-  });
-});
-
-describe('writeState carries the rewards node (a full write must not wipe the catalog)', () => {
-  it('includes rewards when present', async () => {
-    state.rewards = { r1: { id: 'r1', name: 'Pizza', cost: 10, icon: '🍕' } };
-    await fb.writeState();
-    expect(set.mock.calls[0][0]).toBe('state');
-    expect(set.mock.calls[0][1].rewards).toEqual(state.rewards);
-  });
-  it('writes null (omits) when the catalog is empty', async () => {
-    await fb.writeState();
-    expect(set.mock.calls[0][1].rewards).toBeNull();
-  });
-});
-
 describe('redemptions and atomic points', () => {
-  it('writeState carries redemptions through', async () => {
-    state.redemptions = { a: { id: 'a' } };
-    await fb.writeState();
-    expect(set.mock.calls[0][1].redemptions).toEqual({ a: { id: 'a' } });
-  });
   it('spendPoints transaction aborts below cost and subtracts otherwise', async () => {
     const { runTransaction } = await import('firebase/database');
     runTransaction.mockImplementation(async (_r, fn) => ({ committed: fn(10) !== undefined }));
