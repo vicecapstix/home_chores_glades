@@ -31,7 +31,7 @@ beforeEach(async () => {
 describe('claimTaskPerson when the chore is gone (#496)', () => {
   it('reports gone and writes nothing', async () => {
     expect(await fb.claimTaskPerson('t1', 'Bo')).toEqual({ ok: false, gone: true });
-    expect(db['state/tasks/t1']).toBeUndefined();
+    expect(db['state/tasks/t1'] ?? null).toBeNull(); // the fake DB stores the committed null
   });
   it('still claims a free chore and still loses the #465 race', async () => {
     db['state/tasks/t1'] = { id: 't1', person: '', done: false };
