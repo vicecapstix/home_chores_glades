@@ -582,8 +582,8 @@ export async function claimTask(id, currentMemberFn) {
   if (t.done) { showToast('Already done'); return; }
   try {
     const res = await claimTaskPerson(id, member); // atomic: only one device wins (#465)
-    if (!res.ok) { showToast(res.done ? 'Already done' : res.by ? 'Already claimed by ' + res.by : 'Could not claim this chore'); return; }
-    state.tasks[id].person = member;
+    if (!res.ok) { showToast(res.gone ? 'This chore was removed' : res.done ? 'Already done' : res.by ? 'Already claimed by ' + res.by : 'Could not claim this chore'); return; }
+    if (state.tasks[id]) state.tasks[id].person = member; // the snapshot may have dropped the chore meanwhile
   } catch (err) { showToast('Save failed: ' + (err.code || err.message)); }
 }
 
