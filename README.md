@@ -20,8 +20,10 @@ A real-time chore tracker for families — assign tasks, track progress, earn po
 - **To give** — approved rewards wait in a To give list until an admin taps Given ✓
 - **Reward stock** — a reward can have a limited number of copies (1-99); a pending request reserves one, a denied or undone request returns it, and it shows Sold out at zero
 - **Reward days** — a reward can be limited to certain weekdays (e.g. extra screen time on Fri/Sat); on other days it shows "Fri, Sat only" and cannot be requested
+- **Points still needed** — a reward a member cannot afford yet shows "N more points"
 - **Reward ideas** — a member can suggest a reward (name and short note, up to 5 waiting each); a parent adds it to the catalog (pre-fills the form) or dismisses it
 - **Activity history** — recent completions, bonuses, reward requests and refunds, filterable by member
+- **History by month** — the History filter also has This month and Last month, next to This week and Last week
 - **My chores** — filter to the chores assigned to you; reorder with the move up/down buttons
 - **Chore search** — type in the search box to narrow the chore list by name; Esc clears it
 - **Theme** — Auto (follows the device), Light or Dark, from the header button
@@ -41,6 +43,7 @@ A real-time chore tracker for families — assign tasks, track progress, earn po
 - **Status tracking** — Available (unassigned) / Overdue / Due soon / Upcoming / Done sections; earlier finished one-offs fold into a collapsed Done list
 - **Inline editing** — edit a task's name, frequency, assignee, or difficulty without deleting it
 - **Points & leaderboard** — members earn points for completing chores (shown on each chore card); see all-time, weekly and last-week rankings, where ties share a rank
+- **Leaderboard This month** — a This month tab ranks members by points earned since the 1st (worked out from History, so very old months may be incomplete)
 - **± Points** — admins can give a bonus or a deduction with a reason (recorded in history, undoable)
 - **Saving goal** — a member pins a reward to save towards; a progress bar shows on their chip and the TV
 - **Family goal** — a shared weekly points target with a reward, shown as a progress bar
@@ -49,6 +52,7 @@ A real-time chore tracker for families — assign tasks, track progress, earn po
 - **Calendar download** — the This week planner can download a member's chores as an `.ics` calendar file (built in the browser, nothing is sent anywhere)
 - **Pocket money** — admins can set a points-to-cash rate; the amount owed shows on member chips and the TV, and admins can mark it paid (undoable). Display only, points never change
 - **TV tomorrow** — from 18:00 the TV shows a Tomorrow panel with the chores due the next day
+- **TV next up** — the TV shows a "Next up" strip with the earliest chore that still has a due time to come today
 - **Chore swaps** — a member can offer one of their pending chores to a sibling, who accepts or declines; offers expire after 24 hours
 - **Parent nudge** — a parent taps 🔔 on a child's overdue chore; the child's device shows "🔔 Mum: please do Bins" (OK dismisses) and, if notifications are allowed and quiet hours are off, one notification. Expires after 24 hours or when the chore is done
 - **Avatars & rename** — admins can give members an emoji avatar or rename them (points and PIN are kept)
@@ -58,6 +62,9 @@ A real-time chore tracker for families — assign tasks, track progress, earn po
 - **Quiet hours** — the 🔕 header button holds chore notifications back between 21:00 and 07:00 (on by default, tap again to turn off); one summary is sent when it ends. Saved on that device only
 - **Morning reminder** — the 🌅 header button (shown once notifications are allowed) sets a time on that device, e.g. 07:30. Once a day from then, if you have chores due today, one notification says "Good morning Bo - 3 chores today". Off by default; quiet hours hold it back; saved on that device only
 - **Copy a chore** — admins can tap Copy in a chore's edit view to add a fresh copy with the same settings (not done, subtasks reset)
+- **Last 10 times** — a chore's edit view lists its latest completions (who and when). Display only
+- **Share out** — an admin taps Share out to spread today's unassigned due chores between members, starting with whoever has the fewest points this week (undoable)
+- **Tick note** — after ticking their own chore a member can add a short note (up to 100 characters) within 10 minutes, e.g. "ran out of soap"; it shows in History and the To check list
 - **Reward note** — a member can add an optional short note (up to 60 characters) to a reward request, shown to the admin
 - **Chore icons** — admins can pick an optional emoji for a chore (fixed list); it shows on cards, the TV and the This week planner, and is kept in templates and chore files
 - **Streak freezes** — a member earns 1 freeze per 7-day streak (max 2); one is spent automatically to bridge a single missed day (not during a house pause). Shown as ❄️N next to the streak
@@ -69,6 +76,7 @@ A real-time chore tracker for families — assign tasks, track progress, earn po
 - **Stats** — completion charts by week, month, or all time; export to CSV
 - **Browser notifications** — get an alert when a chore goes overdue (requires permission)
 - **Due-time reminders** — the assignee gets one notification per chore per day once its due time passes
+- **Heads-up** — the ⏰ header button (shown once notifications are allowed) asks for a notification 15 or 30 minutes before a chore's due time, once per chore per day. Off by default; saved on that device only
 - **Bulk actions** — select multiple tasks to bulk-assign or bulk-delete
 - **Daily summary** — on first visit each day, shows what's overdue or due soon
 - **PIN protection** — optional 4-digit PIN per member (see [RESET.md](RESET.md) if one is forgotten)
