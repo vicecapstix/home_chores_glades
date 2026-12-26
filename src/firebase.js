@@ -168,7 +168,7 @@ export async function takeCheckPending(id) {
 
 // Atomic chore claim (#465): the chore's server copy must still have no owner and not be done,
 // so two devices tapping Claim together can't both win. Returns { ok: true }, or
-// { ok: false, by } when someone else got there first, or { ok: false, done: true }.
+// { ok: false, by } when someone else got there first, { ok: false, done: true }, or { ok: false, gone: true } when the chore was deleted.
 export async function claimTaskPerson(id, member) {
   if (READONLY || !_db) return { ok: false };
   if (!_live) throw Object.assign(new Error('Still connecting — try again in a moment'), { code: 'offline' });
@@ -179,7 +179,10 @@ export async function claimTaskPerson(id, member) {
     if (cur.done) { lost = { ok: false, done: true }; return undefined; }
     return { ...cur, person: member };
   });
-  return res.committed ? { ok: true } : (lost || { ok: false });
+  if (!res.committed) return lost || { ok: false };
+  // A chore deleted at the same moment commits null: nothing to claim (#496).
+  if (res.snapshot && typeof res.snapshot.val === 'function' && res.snapshot.val() === null) return { ok: false, gone: true };
+  return { ok: true };
 }
 
 // Atomically move a pending redemption to approved/denied. Returns false if it
