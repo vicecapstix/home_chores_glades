@@ -15,9 +15,9 @@ describe('house pause starting on the day of the last tick (#462)', () => {
     const p = computeResumePatch({ until: '2026-10-10', since }, {}, { Al: { name: 'Al', lastStreakDate: '2026-10-05' } }, end, '2026-10-08');
     expect(p['members/Al/lastStreakDate']).toBe('2026-10-08');
   });
-  it('leaves a streak day after the start day alone', () => {
+  it('moves a streak day after the start day to the day before the resume (#492)', () => {
     const p = computeResumePatch({ until: '2026-10-10', since }, {}, { Al: { name: 'Al', lastStreakDate: '2026-10-07' } }, end);
-    expect(p['members/Al/lastStreakDate']).toBeUndefined();
+    expect(p['members/Al/lastStreakDate']).toBe('2026-10-10');
   });
 });
 
