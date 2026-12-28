@@ -4,6 +4,7 @@ import { dueStatus, localDateStr, dueTimePassedToday } from './utils.js';
 import { getHeadsUp, headsUpSeen, markHeadsUpSeen, syncHeadsUpButton } from './headsup.js';
 import { inQuietHours, isHeld, setHeld, syncQuietButton } from './quiethours.js';
 import { remainingToday } from './appbadge.js';
+import { getEvening, eveningSentToday, markEveningSent, syncEveningButton, EVENING_WINDOW } from './evening.js';
 import { getMorning, morningSentToday, markMorningSent, syncMorningButton, MORNING_WINDOW } from './morning.js';
 
 let _notifiedIds = new Set();
@@ -16,6 +17,7 @@ export function initNotifications(currentMemberFn) {
   syncNotifyButton();
   syncQuietButton();
   syncMorningButton();
+  syncEveningButton();
   syncHeadsUpButton();
   if (notificationsSupported() && Notification.permission === 'granted') scheduleOverdueCheck();
 }
@@ -45,6 +47,7 @@ export async function enableNotifications() {
   syncNotifyButton();
   syncQuietButton();
   syncMorningButton();
+  syncEveningButton();
   syncHeadsUpButton();
   if (perm === 'granted') scheduleOverdueCheck();
   return perm;
@@ -217,4 +220,22 @@ export function runMorningCheck(now = Date.now()) {
   });
 }
 
-export function _resetForTests() { _morningBusy = false; _tcBusy = false; _summaryBusy = false; _duePending.clear(); _headsUpPending.clear(); _notifiedIds = new Set(); _pending.clear(); _started = false; _currentMember = () => ''; }
+// Evening reminder (#497): one local "Bo - 2 chores still to do today" per day at/after the device's chosen time.
+// Same count as the morning reminder; held (not marked) in quiet hours; nothing left = nothing sent; never on the TV.
+let _eveningBusy = false;
+export function runEveningCheck(now = Date.now()) {
+  const cfg = getEvening(), me = _currentMember();
+  if (READONLY || !cfg || !me || _eveningBusy || !notificationsSupported() || Notification.permission !== 'granted') return Promise.resolve(false);
+  const d = new Date(now), mins = d.getHours() * 60 + d.getMinutes(), today = localDateStr(d);
+  if (mins < cfg.time || mins >= cfg.time + EVENING_WINDOW || eveningSentToday(today) || inQuietHours(now)) return Promise.resolve(false);
+  const n = remainingToday(state.tasks, me, now);
+  if (!n) return Promise.resolve(false);
+  _eveningBusy = true;
+  return showOverdue(me + ' - ' + n + (n === 1 ? ' chore' : ' chores') + ' still to do today', 'ff-evening').then(ok => {
+    _eveningBusy = false;
+    if (ok) markEveningSent(today); // only mark once actually shown
+    return ok;
+  });
+}
+
+export function _resetForTests() { _eveningBusy = false; _morningBusy = false; _tcBusy = false; _summaryBusy = false; _duePending.clear(); _headsUpPending.clear(); _notifiedIds = new Set(); _pending.clear(); _started = false; _currentMember = () => ''; }
