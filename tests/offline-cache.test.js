@@ -79,7 +79,7 @@ describe('offline snapshot cache', () => {
     const fb = await import('../src/firebase.js');
     fb.initFirebase();
     fb.setWritesEnabled(false);
-    await fb.writeState();
+    await fb.patchPaths({ nextId: 9 });
     await fb.patchTask('t1', { done: true });
     expect(set).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();

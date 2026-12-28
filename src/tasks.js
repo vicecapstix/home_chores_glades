@@ -8,7 +8,7 @@ import { dropRetry } from './pending.js';
 import { isDisconnected } from './connection.js';
 import { activeMultiplier, DOUBLE_MULTS } from './doublepoints.js';
 import { bonusFor, MAX_BONUS } from './bonuschore.js';
-import { esc, jsq, validTime, validInterval, validMonthDay, INTERVAL_MIN, INTERVAL_MAX, freqDays, cycleDays, daysSince, dueStatus, taskPoints, getWeekStart, localDateStr, prevScheduledStart, monthDayLabel, validEveryWeeks, isStaleDoneOnce, initialLastDone, CHORE_ICONS, TIMES_OF_DAY, validTimeOfDay, isOffNow, validDateStr, nextRotationPerson, awayNames, DAY_NAMES, nextStreak, isPausedNow, freezeCount, validPoints, POINTS_MIN, POINTS_MAX, validMinutes, MINUTES_MIN, MINUTES_MAX } from './utils.js';
+import { esc, jsq, validTime, validInterval, validMonthDay, INTERVAL_MIN, INTERVAL_MAX, freqDays, cycleDays, daysSince, dueStatus, taskPoints, getWeekStart, localDateStr, prevScheduledStart, monthDayLabel, validEveryWeeks, isStaleDoneOnce, initialLastDone, CHORE_ICONS, TIMES_OF_DAY, todRank, validTimeOfDay, isOffNow, validDateStr, nextRotationPerson, awayNames, DAY_NAMES, nextStreak, isPausedNow, freezeCount, validPoints, POINTS_MIN, POINTS_MAX, validMinutes, MINUTES_MIN, MINUTES_MAX } from './utils.js';
 import { offerTickNote, cleanNote } from './ticknote.js';
 
 // Re-export for other modules
@@ -598,8 +598,8 @@ export async function claimTask(id, currentMemberFn) {
   if (t.done) { showToast('Already done'); return; }
   try {
     const res = await claimTaskPerson(id, member); // atomic: only one device wins (#465)
-    if (!res.ok) { showToast(res.done ? 'Already done' : res.by ? 'Already claimed by ' + res.by : 'Could not claim this chore'); return; }
-    state.tasks[id].person = member;
+    if (!res.ok) { showToast(res.gone ? 'This chore was removed' : res.done ? 'Already done' : res.by ? 'Already claimed by ' + res.by : 'Could not claim this chore'); return; }
+    if (state.tasks[id]) state.tasks[id].person = member; // the snapshot may have dropped the chore meanwhile
   } catch (err) { showToast('Save failed: ' + (err.code || err.message)); }
 }
 
@@ -658,7 +658,9 @@ export async function moveTask(id, dir, isAdminFn) {
   const card = document.getElementById('tc-' + id);
   const section = card?.closest('.section');
   if (!section || !state.tasks[id]) return;
-  const peers = [...section.querySelectorAll('.task-card')].map(c => c.dataset.id).filter(x => state.tasks[x]);
+  // Cards sort by time-of-day slot before `order` (#298), so only chores in the same slot are move peers.
+  const slot = todRank(state.tasks[id]);
+  const peers = [...section.querySelectorAll('.task-card')].map(c => c.dataset.id).filter(x => state.tasks[x] && todRank(state.tasks[x]) === slot);
   const changes = moveOrders(peers, state.tasks, id, dir);
   const ids = Object.keys(changes);
   if (!ids.length) return;

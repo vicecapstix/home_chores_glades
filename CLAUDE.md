@@ -18,7 +18,7 @@ src/
   main.js          — entry point: bootstrap, window.* handlers, event listeners
   config.js        — constants: FB_URL, PCOLS, CATEGORIES, BADGES, READONLY
   state.js         — central mutable state object; applySnapshot, migrateLegacyMembers
-  firebase.js      — Firebase init + all write helpers (writeState, patchTask, …)
+  firebase.js      — Firebase init + all write helpers (patchTask, patchPaths, …)
   auth.js          — login/session flow, member PIN, isAdmin, currentMember
   utils.js         — pure helpers: esc, sha256, dueStatus, taskPoints, freqDays, …
   ui.js            — showToast, toggleTheme, leaderboard, stats, templates, modals
@@ -238,7 +238,7 @@ Every piece of user-supplied data injected into `innerHTML` or an `onclick` stri
   - `patchMember(name, fields)` — updates `state/members/<name>`
   - `patchRoot(fields)` — updates `state` directly (e.g. `history`)
   - `patchSubtask(taskId, subId, fields)` — updates a single subtask field
-- Use `writeState()` (full state write) only when multiple top-level fields change at once (e.g. adding a task also increments `nextId`)
+- Use `patchPaths({ 'tasks/<id>': …, nextId: … })` (one multi-path update) when several top-level fields change at once (e.g. adding a task also increments `nextId`). Never `set` the whole of `/state`: it deletes every key not listed
 - Every Firebase call must be wrapped in try/catch with `showToast()` for errors
 
 ### Task data shape
