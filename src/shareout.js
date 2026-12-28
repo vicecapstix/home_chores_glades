@@ -6,18 +6,21 @@ import { patchPaths } from './firebase.js';
 import { showToast } from './ui.js';
 import { openModal, closeModal } from './modals.js';
 import { pushUndo } from './undo.js';
-import { esc, dueStatus, isAwayNow, currentWeekPoints } from './utils.js';
+import { esc, todayProgress, isAwayNow, currentWeekPoints } from './utils.js';
 
 const ID_RE = /^[A-Za-z0-9_-]+$/;
 let _plan = [];
 
-// Pure. [{ id, name, member }] for every due, unassigned chore, round-robin from the member with the fewest weekly points.
+// Same "due" rule as the progress bar and morning reminder (#491): overdue or due today, so pause/off/away/skipped/check-pending are excluded.
+const isDueTodayOrLate = (t, now) => { const p = todayProgress([t], now); return p.total > p.done; };
+
+// Pure. [{ id, name, member }] for every unassigned chore that is overdue or due today, round-robin from the member with the fewest weekly points.
 export function shareOutPlan(tasks, members, names, now = Date.now()) {
   const people = (names || []).filter(n => members[n] && !isAwayNow(n, now))
     .sort((a, b) => currentWeekPoints(members[a]) - currentWeekPoints(members[b]) || a.localeCompare(b));
   if (!people.length) return [];
   return Object.values(tasks || {})
-    .filter(t => t && ID_RE.test(String(t.id)) && !t.person && !t.done && !t.checkPending && dueStatus(t, now) === 'overdue')
+    .filter(t => t && ID_RE.test(String(t.id)) && !t.person && !t.done && !t.checkPending && isDueTodayOrLate(t, now))
     .sort((a, b) => (a.order || 0) - (b.order || 0) || String(a.name).localeCompare(String(b.name)))
     .map((t, i) => ({ id: t.id, name: t.name, member: people[i % people.length] }));
 }
