@@ -530,7 +530,7 @@ export async function duplicateTask(id, isAdminFn) {
   Object.values(t.subtasks || {}).forEach((s, i) => { const sid = 's' + (Date.now() + i); subtasks[sid] = { id: sid, name: s.name, done: false }; });
   const copy = { ...Object.fromEntries(Object.entries(t).filter(([k]) => !COPY_DROP.includes(k))),
     id: nid, name: (t.name + ' (copy)').slice(0, 60), done: false,
-    lastDone: initialLastDone(t.freq === 'interval' ? { freq: t.freq, intervalDays: t.intervalDays } : t.freq), subtasks, order: Date.now() };
+    lastDone: initialLastDone(t.freq === 'interval' ? { freq: t.freq, intervalDays: t.intervalDays } : t.freq === 'monthly' && t.monthDay ? { freq: t.freq, monthDay: t.monthDay } : t.freq), subtasks, order: Date.now() };
   state.tasks[nid] = copy;
   state.nextId++;
   try {
