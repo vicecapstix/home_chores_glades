@@ -59,6 +59,7 @@ import {
 import { initNotifications, enableNotifications } from './notifications.js';
 import { toggleQuietHours } from './quiethours.js';
 import { chooseMorning } from './morning.js';
+import { chooseEvening } from './evening.js';
 import { cycleHeadsUp } from './headsup.js';
 
 // ── Bound session helpers ─────────────────────────────────────────────────────
@@ -256,6 +257,7 @@ window.toggleNewNote = function() {
 // Tasks
 window.enableNotifications = () => enableNotifications();
 window.chooseMorning = () => chooseMorning();
+window.chooseEvening = () => chooseEvening();
 window.cycleHeadsUp = () => cycleHeadsUp();
 window.toggleQuietHours = () => toggleQuietHours();
 window.addTask       = ()         => addTask(_isAdmin);
