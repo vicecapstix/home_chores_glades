@@ -242,7 +242,7 @@ window.memberSelect  = name  => memberSelect(name);
 window.memberPinKey  = digit => memberPinKey(digit);
 window.memberPinDel  = ()    => memberPinDel();
 window.memberPinBack = ()    => memberPinBack();
-window.switchUser    = ()    => switchUser(window._fcLoginCallback);
+window.switchUser    = ()    => { hideTickNote(); switchUser(window._fcLoginCallback); };
 
 // Theme & misc
 window.installApp     = ()    => installApp();

@@ -580,6 +580,7 @@ body.tv-night::after { content: ''; position: fixed; inset: 0; background: rgba(
   /* stack the two toasts instead of overlapping */
   .toast { max-width: calc(100vw - 2 * var(--space-md)); right: var(--space-md); }
   #undo-toast { left: var(--space-md); right: var(--space-md); bottom: calc(var(--space-lg) + 3rem); }
+  .toast, #undo-toast { z-index: 999; } /* stay visible above the tick-note bar (#493) */
 }
 
 /* TV DASHBOARD (body.tv = ?readonly=1; works from 900px because many TV browsers report 960x540 / 1280x720) */
