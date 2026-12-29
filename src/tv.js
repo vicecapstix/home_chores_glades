@@ -48,7 +48,7 @@ export function tvStripHTML(members = state.members, history = state.history, re
     const c = memberColor(m.name, names) || PCOLS[0];
     return '<span class="tv-chip" style="background:' + c.bg + ';color:' + c.text + ';">' +
       esc(avatarPrefix(m)) + esc(m.name) + ' <b>' + currentWeekPoints(m) + '</b> pts' +
-      (currentStreak(m) > 0 ? ' 🔥' + currentStreak(m) + freezeTag(m) : '') + (awayText(m) ? ' <span class="chip-away">' + esc(awayText(m)) + '</span>' : '') + goalHTML(m, rewards) + owedHTML(m) + '</span>';
+      (currentStreak(m) > 0 ? ' 🔥' + currentStreak(m) + freezeTag(m) : '') + (awayText(m) ? ' <span class="chip-away">' + esc(awayText(m)) + '</span>' : '') + goalHTML(m, rewards, history) + owedHTML(m) + '</span>';
   }).join('') + (only ? '' : tvChampionHTML(history));
 }
 
