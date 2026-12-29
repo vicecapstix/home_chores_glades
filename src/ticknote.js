@@ -39,7 +39,7 @@ export function offerTickNote(info) {
 export async function saveTickNote(text, now = Date.now()) {
   if (READONLY || !_offer) return false;
   const o = _offer;
-  if (!o.person || o.person !== _me()) return false;
+  if (!o.person || o.person !== _me()) { hideTickNote(); return false; }
   if (now - o.at > NOTE_WINDOW_MS) { hideTickNote(); showToast('Too late to add a note'); return false; }
   const raw = text === undefined ? (el('ticknote-input') || {}).value : text;
   const note = cleanNote(raw);
