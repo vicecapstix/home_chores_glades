@@ -568,13 +568,27 @@ export function goalProgress(member, rewards) {
   return { reward: r, points, cost, pct: Math.min(100, Math.floor(points / cost * 100)), ready: points >= cost };
 }
 
-export function goalHTML(member, rewards) {
+// "about N days/weeks" until the member can afford their goal at their pace over the last 4 weeks (#499).
+export function goalEta(member, reward, history, now = Date.now()) {
+  if (!member || !reward || !(Number(reward.cost) > 0)) return '';
+  const need = Number(reward.cost) - Math.max(0, Number(member.points) || 0);
+  if (need <= 0) return 'Ready to request!';
+  const earned = memberWeeks(history, member.name, now).reduce((s, w) => s + w.points, 0);
+  if (!(earned > 0)) return '';
+  const days = Math.max(1, Math.ceil(need / (earned / 28)));
+  if (days < 14) return 'about ' + days + (days === 1 ? ' day' : ' days');
+  const weeks = Math.round(days / 7);
+  return 'about ' + weeks + ' weeks';
+}
+
+export function goalHTML(member, rewards, history, now = Date.now()) {
   const g = goalProgress(member, rewards);
   if (!g) return '';
+  const eta = !g.ready && history ? goalEta(member, g.reward, history, now) : '';
   const shown = Math.min(g.points, g.cost);
   return '<span class="goal-wrap">' +
     '<span class="goal-text">🎯 ' + esc(g.reward.name) + ' ' + shown + '/' + g.cost +
-    (g.ready ? ' <b>Ready to request!</b>' : '') + '</span>' +
+    (g.ready ? ' <b>Ready to request!</b>' : '') + (eta ? ' · ' + esc(eta) + ' to go' : '') + '</span>' +
     '<span class="goal-bar" role="progressbar" aria-label="' + esc('Goal: ' + g.reward.name) + '" aria-valuemin="0" aria-valuemax="' + g.cost +
     '" aria-valuenow="' + shown + '"><span class="goal-fill" style="width:' + g.pct + '%"></span></span></span>';
 }

@@ -108,7 +108,7 @@ export function renderRewards() {
     const mine = me ? pendingFor(me) : []; // '' means everyone to pendingFor, so never ask with no member (#432)
     const all = pendingFor('');
     pend.innerHTML = READONLY ? '' :
-      (member ? '<div class="reward-pts">' + (target === me ? 'Your' : esc(target) + "'s") + ' points: ' + esc(String(member.points || 0)) + '</div>' + goalHTML(member, state.rewards) : '') +
+      (member ? '<div class="reward-pts">' + (target === me ? 'Your' : esc(target) + "'s") + ' points: ' + esc(String(member.points || 0)) + '</div>' + goalHTML(member, state.rewards, state.history) : '') +
       (mine.length ? '<div class="reward-pending-h">Your pending requests</div>' +
         mine.map(r => '<div class="reward-row"><span class="reward-name">' + esc(r.rewardName) + noteText(r) + '</span><span class="reward-cost">' + esc(String(r.cost)) + ' pts</span></div>').join('') : '') +
       (member ? decidedFor(me).map(r => '<div class="reward-row"><span class="reward-name">' + esc(r.rewardName) + '</span><span class="reward-status ' + esc(r.status) + '">' +

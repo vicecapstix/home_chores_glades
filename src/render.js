@@ -238,7 +238,7 @@ function _renderMembers() {
       (streak >= 2 ? ' 🔥' + streak + freezeTag(mem) : '') +
       (awayText(mem) ? ' <span class="chip-away">' + esc(awayText(mem)) + '</span>' : '') +
       (badgeIcons ? ' ' + badgeIcons : '') +
-      goalHTML(mem, state.rewards) + owedHTML(mem) +
+      goalHTML(mem, state.rewards, state.history) + owedHTML(mem) +
       ' <span class="chip-del">×</span></span>';
   }).join('');
 }
