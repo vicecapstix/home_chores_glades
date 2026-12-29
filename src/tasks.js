@@ -291,7 +291,13 @@ async function undoCompletionRecords(id, t, c) {
   const otherSameDay = rest.some(h => !h.type && h.person === c.by && localDateStr(new Date(h.completedAt)) === day);
   // A pause/away resume shifts lastStreakDate forward (#389): later than this day with no later completion is still this tick's streak.
   const laterDone = rest.some(h => !h.type && h.person === c.by && h.completedAt > c.at);
-  if ((m.lastStreakDate !== day && (m.lastStreakDate < day || laterDone)) || otherSameDay || c.prevStreakDate === day) return;
+  if ((m.lastStreakDate !== day && (m.lastStreakDate < day || laterDone)) || c.prevStreakDate === day) return;
+  if (otherSameDay) { // the day's first tick goes: hand its snapshot to the next tick so the last untick restores it (#503)
+    const next = rest.filter(h => !h.type && h.person === c.by && localDateStr(new Date(h.completedAt)) === day)
+      .sort((a, b) => a.completedAt - b.completedAt).map(h => state.tasks[h.taskId]).find(x => x && x.done && x.lastDoneBy === c.by && x.prevStreakDate === day);
+    if (next) { try { await patchTask(next.id, { prevStreak: c.prevStreak || 0, prevStreakDate: c.prevStreakDate, prevFreezes: c.prevFreezes || 0 }); } catch (err) { showToast('Update failed: ' + (err.code || err.message)); } }
+    return;
+  }
   try { await patchMember(c.by, { streak: c.prevStreak || 0, lastStreakDate: c.prevStreakDate || null, freezes: c.prevFreezes || 0 }); return c.prevStreak || 0; }
   catch (err) { showToast('Member update failed: ' + (err.code || err.message)); }
 }
