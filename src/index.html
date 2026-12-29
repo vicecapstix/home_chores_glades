@@ -328,6 +328,7 @@
   <button class="theme-toggle" onclick="window.openLeaderboard()" title="Leaderboard" aria-label="Leaderboard">🏆</button>
   <button class="theme-toggle" onclick="window.openHistory()" title="Activity" aria-label="Activity">🕘</button>
   <button class="theme-toggle" onclick="window.openWeek()" title="Week" aria-label="Week planner">🗓</button>
+  <button class="theme-toggle hidden" id="btn-sync" onclick="window.retryAllSync()" title="Not synced. Tap to retry" aria-label="Changes not synced. Tap to retry">⏳ <span id="sync-count">0</span></button>
   <button class="theme-toggle hidden" id="btn-tocheck" onclick="window.openToCheck()" title="To check" aria-label="To check (0)">✅ <span id="tocheck-count">0</span></button>
   <button class="theme-toggle" onclick="window.openRewards()" title="Rewards" aria-label="Rewards" style="position:relative">🎁<span id="rewards-badge" class="rewards-badge hidden" aria-label="pending requests"></span></button>
   <button class="theme-toggle" onclick="window.openStats()" title="Stats" aria-label="Stats">📊</button>

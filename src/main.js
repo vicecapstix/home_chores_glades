@@ -4,6 +4,7 @@ import './style.css';
 import { onValue, ref } from 'firebase/database';
 import { watchConnection, markSynced, isDisconnected, setPendingCount, setLastUpdated } from './connection.js';
 import { setPendingHandler, retrySync } from './pending.js';
+import { updateSyncChip, retryAllSync } from './syncchip.js';
 
 import { FB_URL, READONLY } from './config.js';
 import { state, getMembers, applySnapshot, migrateLegacyMembers } from './state.js';
@@ -149,7 +150,7 @@ initCardArrowNav();
   if (!authRes.ok) showToast(describeAuthFailure(authRes));
   let firstLoad = true;
   watchConnection(db, { onValue, ref });
-  setPendingHandler(n => { setPendingCount(n); render(); });
+  setPendingHandler(n => { setPendingCount(n); updateSyncChip(n); render(); });
   // /admins {uid: name}: readable when signed in, never client-writable (#97)
   onValue(ref(db, 'admins'), snap => { state.admins = snap.val() || null; render(); },
     () => { state.admins = null; });
@@ -242,7 +243,7 @@ window.memberSelect  = name  => memberSelect(name);
 window.memberPinKey  = digit => memberPinKey(digit);
 window.memberPinDel  = ()    => memberPinDel();
 window.memberPinBack = ()    => memberPinBack();
-window.switchUser    = ()    => switchUser(window._fcLoginCallback);
+window.switchUser    = ()    => { hideTickNote(); switchUser(window._fcLoginCallback); };
 
 // Theme & misc
 window.installApp     = ()    => installApp();
@@ -272,6 +273,7 @@ window.cancelEdit    = function(id) {
   if (t && card) card.outerHTML = cardHTML(t);
 };
 window.retrySync = id => retrySync(id);
+window.retryAllSync = () => retryAllSync();
 window.toggleTask    = id         => toggleTask(id, _currentMember, _isAdmin);
 window.deleteTask    = id         => deleteTask(id, _isAdmin);
 window.duplicateTask = id         => duplicateTask(id, _isAdmin);
