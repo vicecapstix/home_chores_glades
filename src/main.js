@@ -57,6 +57,7 @@ import {
   initMemberChipClicks,
 } from './render.js';
 
+import { bulkSetFields } from './bulkfields.js';
 import { initNotifications, enableNotifications } from './notifications.js';
 import { toggleQuietHours } from './quiethours.js';
 import { chooseMorning } from './morning.js';
@@ -305,6 +306,7 @@ window.toggleSelectMode = ()      => toggleSelectMode();
 window.toggleSelect     = id      => toggleSelect(id);
 window.bulkAssign       = ()      => bulkAssign();
 window.bulkDelete       = ()      => bulkDelete();
+window.bulkSetFields    = ()      => bulkSetFields(_isAdmin);
 
 // Members
 window.addMember     = ()         => addMember(_isAdmin);
