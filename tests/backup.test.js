@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { state } from '../src/state.js';
 
 vi.mock('../src/ui.js', () => ({ showToast: vi.fn() }));
-vi.mock('../src/firebase.js', () => ({}));
+vi.mock('../src/firebase.js', () => ({ isLive: () => true }));
 vi.mock('../src/config.js', () => ({ READONLY: false }));
 import { buildBackup, backupFilename, downloadBackup } from '../src/backup.js';
 

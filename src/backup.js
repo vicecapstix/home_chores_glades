@@ -2,6 +2,7 @@ import { state } from './state.js';
 import { READONLY } from './config.js';
 import { localDateStr } from './utils.js';
 import { showToast } from './ui.js';
+import { isLive } from './firebase.js';
 import { markBackupDone } from './backupreminder.js';
 
 export const BACKUP_SCHEMA_VERSION = 1;
@@ -35,6 +36,8 @@ export function backupFilename(now = new Date()) {
 // Admin-only. Uses local state only: no Firebase read or write.
 export function downloadBackup(isAdminFn) {
   if (READONLY || !isAdminFn()) return false;
+  // The cached copy is trimmed (50 history rows, no templates or redemptions): never save it as a backup (#512).
+  if (!isLive()) { showToast('Still connecting: try the backup again in a moment'); return false; }
   try {
     const now = new Date();
     const blob = new Blob([JSON.stringify(buildBackup(state, now), null, 2)], { type: 'application/json' });
