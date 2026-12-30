@@ -5,6 +5,7 @@ import { showToast } from './ui.js';
 import { pushUndo } from './undo.js';
 import { openModal, closeModal } from './modals.js';
 import { esc, jsq } from './utils.js';
+import { writeBlocked } from './writegate.js';
 
 // Chore swaps (#228): a member offers one of their own pending chores to a sibling.
 // Offers live at state/swaps/<id> = { id, taskId, taskName, from, to, offeredAt, lastDone }
@@ -32,6 +33,7 @@ export const canOfferSwap = (t, me) => !READONLY && !!me && !t.done && !t.checkP
 
 export async function offerSwap(taskId, toMember, currentMemberFn) {
   if (READONLY) return false;
+  if (writeBlocked(showToast)) return false;
   const me = currentMemberFn();
   const t = state.tasks?.[taskId];
   if (!me || !t || t.person !== me || t.done || t.checkPending) { showToast('You can only offer your own pending chores'); return false; }
@@ -58,6 +60,7 @@ export async function offerSwap(taskId, toMember, currentMemberFn) {
 
 export async function acceptSwap(id, currentMemberFn) {
   if (READONLY) return false;
+  if (writeBlocked(showToast)) return false;
   const s = state.swaps?.[id];
   const me = currentMemberFn();
   if (!s || !me || s.to !== me) { showToast('That offer is not for you'); return false; }
@@ -101,6 +104,7 @@ export async function acceptSwap(id, currentMemberFn) {
 // Recipient declines, or the offerer cancels.
 export async function declineSwap(id, currentMemberFn) {
   if (READONLY) return false;
+  if (writeBlocked(showToast)) return false;
   const s = state.swaps?.[id];
   const me = currentMemberFn();
   if (!s || !me || (s.to !== me && s.from !== me)) { showToast('That offer is not yours'); return false; }

@@ -5,6 +5,7 @@ import { READONLY } from './config.js';
 import { patchRoot } from './firebase.js';
 import { showToast } from './ui.js';
 import { esc, localDateStr } from './utils.js';
+import { writeBlocked } from './writegate.js';
 
 export const MAX_BONUS = 20;
 
@@ -25,6 +26,7 @@ export function bonusFor(t, now = new Date(), bc = state.bonusChore) {
 // Admin only.
 export async function setBonusChore(taskId, extra, isAdminFn) {
   if (READONLY || !isAdminFn()) return false;
+  if (writeBlocked(showToast)) return false;
   const v = validBonusChore(taskId, extra);
   if (!v) { showToast('Pick a chore and 1–' + MAX_BONUS + ' extra points'); return false; }
   try { await patchRoot({ bonusChore: v }); state.bonusChore = v; showToast('Bonus chore set for today'); return true; }
@@ -33,6 +35,7 @@ export async function setBonusChore(taskId, extra, isAdminFn) {
 
 export async function clearBonusChore(isAdminFn) {
   if (READONLY || !isAdminFn()) return false;
+  if (writeBlocked(showToast)) return false;
   try { await patchRoot({ bonusChore: null }); state.bonusChore = null; showToast('Bonus chore cleared'); return true; }
   catch (err) { showToast('Save failed: ' + (err.code || err.message)); return false; }
 }

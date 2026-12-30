@@ -8,6 +8,7 @@ import { setGoal } from './savings.js';
 import { pendingClaims, renderClaims } from './claims.js';
 import { renderIdeas } from './rewardideas.js';
 import { pendingFor, decidedFor, toGive, usedThisWeek } from './redemptions.js';
+import { writeBlocked } from './writegate.js';
 
 export const MAX_REWARDS = 50;
 export const MAX_NAME = 40;
@@ -210,6 +211,7 @@ export function addFromIdea(id, isAdminFn) {
 
 export async function saveReward(isAdminFn) {
   if (READONLY || !isAdminFn()) return;
+  if (writeBlocked(showToast)) return;
   const { reward, error } = validateReward(field('reward-name').value, field('reward-cost').value, field('reward-icon').value, field('reward-perweek')?.value, field('reward-stock')?.value, pickedDays());
   if (error) { showToast(error); return; }
   if (!state.rewards) state.rewards = {};
@@ -245,6 +247,7 @@ export async function saveReward(isAdminFn) {
 
 export async function deleteReward(id, isAdminFn) {
   if (READONLY || !isAdminFn()) return;
+  if (writeBlocked(showToast)) return;
   const r = state.rewards?.[id];
   if (!r) return;
   if (!confirm('Delete reward "' + r.name + '"?')) return;

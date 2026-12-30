@@ -534,6 +534,7 @@ const COPY_DROP = ['id', 'done', 'lastDone', 'lastDoneBy', 'lastDonePoints', 'la
   'prevStreak', 'prevStreakDate', 'prevFreezes', 'skippedAt', 'checkPending', 'checkNote', 'subtasks', 'order', 'name'];
 export async function duplicateTask(id, isAdminFn) {
   if (READONLY || !isAdminFn()) return;
+  if (writeBlocked(showToast)) return;
   const t = state.tasks[id];
   if (!t) return;
   const nid = 't' + Date.now();
@@ -564,6 +565,7 @@ export function toggleSubtasks(taskId) {
 
 export async function toggleSubtask(taskId, subId, currentMemberFn, isAdminFn) {
   if (READONLY || !currentMemberFn || !isAdminFn) return;
+  if (writeBlocked(showToast)) return;
   const t = state.tasks[taskId];
   if (!t?.subtasks?.[subId]) return;
   const blocked = ownershipBlock(t, currentMemberFn(), isAdminFn);
@@ -575,6 +577,7 @@ export async function toggleSubtask(taskId, subId, currentMemberFn, isAdminFn) {
 
 export async function addSubtask(taskId, isAdminFn) {
   if (READONLY || !isAdminFn()) return;
+  if (writeBlocked(showToast)) return;
   const card = document.getElementById('tc-' + taskId);
   if (!card) return;
   const inp  = card.querySelector('.subtask-add input');
@@ -591,6 +594,7 @@ export async function addSubtask(taskId, isAdminFn) {
 
 export async function removeSubtask(taskId, subId, isAdminFn) {
   if (READONLY || !isAdminFn()) return;
+  if (writeBlocked(showToast)) return;
   const t = state.tasks[taskId];
   if (!t?.subtasks) return;
   delete t.subtasks[subId];
@@ -601,6 +605,7 @@ export async function removeSubtask(taskId, subId, isAdminFn) {
 
 export async function claimTask(id, currentMemberFn) {
   if (READONLY) return;
+  if (writeBlocked(showToast)) return;
   const member = currentMemberFn();
   if (!member) { showToast('Select a member first'); return; }
   const t = state.tasks[id];
@@ -666,6 +671,7 @@ export function moveOrders(peerIds, tasks, id, dir) {
 
 export async function moveTask(id, dir, isAdminFn) {
   if (READONLY || !isAdminFn()) return;
+  if (writeBlocked(showToast)) return;
   if (dir !== -1 && dir !== 1) return;
   const card = document.getElementById('tc-' + id);
   const section = card?.closest('.section');

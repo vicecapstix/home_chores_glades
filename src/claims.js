@@ -4,6 +4,7 @@ import { patchRoot, takeClaim } from './firebase.js';
 import { showToast } from './ui.js';
 import { adjustBonus } from './bonus.js';
 import { esc, jsq } from './utils.js';
+import { writeBlocked } from './writegate.js';
 
 // Extra job claims (#224): a member logs an unlisted job, a parent approves points.
 // Claims live at state/claims/<id> only while pending; approve/deny removes them, so the
@@ -34,6 +35,7 @@ export function pendingClaims(member) {
 
 export async function submitClaim(name, points, currentMemberFn) {
   if (READONLY) return false;
+  if (writeBlocked(showToast)) return false;
   const me = currentMemberFn();
   if (!me || !state.members[me]) { showToast('Select a member first'); return false; }
   const v = validateClaim(name, points);
@@ -55,6 +57,7 @@ export async function submitClaim(name, points, currentMemberFn) {
 // Admin approves (optionally with edited points) or denies a pending claim.
 export async function decideClaim(id, status, points, isAdminFn, currentMemberFn) {
   if (READONLY || !isAdminFn()) return false;
+  if (writeBlocked(showToast)) return false;
   if (status !== 'approved' && status !== 'denied') return false;
   const c = state.claims?.[id];
   if (!c || deciding.has(id)) return false;
