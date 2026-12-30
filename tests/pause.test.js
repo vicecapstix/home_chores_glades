@@ -99,9 +99,9 @@ describe('resume', () => {
     expect(Object.keys(p).filter(k => k.startsWith('tasks/'))).toEqual(['tasks/t1/lastDone']);
     expect(p['members/Al/lastStreakDate']).toBe('2026-10-08');
   });
-  it('leaves streak dates earned during the pause alone', () => {
+  it('moves a streak date earned during the pause to the day before the resume (#492)', () => {
     const p = computeResumePatch({ until: '2026-10-13', since }, {}, { Al: { name: 'Al', lastStreakDate: '2026-10-12' } }, NOW);
-    expect(p['members/Al/lastStreakDate']).toBeUndefined();
+    expect(p['members/Al/lastStreakDate']).toBe('2026-10-13');
   });
   it('clearPause writes a single multi-path update', async () => {
     state.tasks = { t1: mk({ lastDone: since - DAY }) };

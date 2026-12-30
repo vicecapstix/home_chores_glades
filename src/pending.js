@@ -15,6 +15,13 @@ export function pendingCount() {
   return n;
 }
 
+// Ids whose last write failed and can be retried (#498).
+export function failedIds() {
+  const ids = [];
+  entries.forEach((e, id) => { if (e.pending <= 0 && e.retry) ids.push(id); });
+  return ids;
+}
+
 export function syncState(id) {
   const e = entries.get(id);
   if (!e) return '';

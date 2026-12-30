@@ -82,26 +82,6 @@ export function describeAuthFailure(res) {
 
 // ── Write helpers ─────────────────────────────────────────────────────────────
 
-export async function writeState() {
-  if (READONLY || !_db || !_live) return;
-  try {
-    await set(ref(_db, 'state'), {
-      members:   Object.keys(state.members).length   ? state.members   : null,
-      tasks:     Object.keys(state.tasks).length     ? state.tasks     : null,
-      history:   state.history.length                ? state.history   : null,
-      nextId:    state.nextId,
-      templates: Object.keys(state.templates || {}).length ? state.templates : null,
-      rewards:   Object.keys(state.rewards   || {}).length ? state.rewards   : null,
-      redemptions: Object.keys(state.redemptions || {}).length ? state.redemptions : null,
-      claims:    Object.keys(state.claims || {}).length ? state.claims : null,
-      swaps:     Object.keys(state.swaps || {}).length ? state.swaps : null,
-      pause:     state.pause || null,
-    });
-  } catch (err) {
-    throw err; // callers handle with showToast
-  }
-}
-
 export async function patchTask(id, fields) {
   if (READONLY || !_db || !_live) return;
   await trackWrite(id, () => update(ref(_db, 'state/tasks/' + id), fields));
@@ -188,7 +168,7 @@ export async function takeCheckPending(id) {
 
 // Atomic chore claim (#465): the chore's server copy must still have no owner and not be done,
 // so two devices tapping Claim together can't both win. Returns { ok: true }, or
-// { ok: false, by } when someone else got there first, or { ok: false, done: true }.
+// { ok: false, by } when someone else got there first, { ok: false, done: true }, or { ok: false, gone: true } when the chore was deleted.
 export async function claimTaskPerson(id, member) {
   if (READONLY || !_db) return { ok: false };
   if (!_live) throw Object.assign(new Error('Still connecting — try again in a moment'), { code: 'offline' });
@@ -199,7 +179,10 @@ export async function claimTaskPerson(id, member) {
     if (cur.done) { lost = { ok: false, done: true }; return undefined; }
     return { ...cur, person: member };
   });
-  return res.committed ? { ok: true } : (lost || { ok: false });
+  if (!res.committed) return lost || { ok: false };
+  // A chore deleted at the same moment commits null: nothing to claim (#496).
+  if (res.snapshot && typeof res.snapshot.val === 'function' && res.snapshot.val() === null) return { ok: false, gone: true };
+  return { ok: true };
 }
 
 // Atomically move a pending redemption to approved/denied. Returns false if it

@@ -25,6 +25,12 @@ export const CHORE_ICONS = ['🧺', '🍽️', '🗑️', '🛏️', '🐶', '�
 export const TIMES_OF_DAY = [{ id: 'morning', label: 'Morning' }, { id: 'afternoon', label: 'After school' }, { id: 'evening', label: 'Evening' }];
 export const validTimeOfDay = v => (TIMES_OF_DAY.some(x => x.id === v) ? v : '');
 export const timeOfDayLabel = v => (TIMES_OF_DAY.find(x => x.id === v) || {}).label || '';
+// Time-of-day slots (#298), local time: Morning before 12:00, After school 12:00-16:59, Evening from 17:00.
+export function currentSlot(now = Date.now()) { const h = new Date(now).getHours(); return h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'; }
+// Sort rank: Morning, After school, Evening, then chores with no time of day.
+export const todRank = t => { const i = TIMES_OF_DAY.findIndex(x => x.id === (t && t.timeOfDay)); return i < 0 ? TIMES_OF_DAY.length : i; };
+// The "Now" filter: the current slot's chores plus chores with no time of day.
+export const inNowSlot = (t, now = Date.now()) => { const v = validTimeOfDay(t && t.timeOfDay); return !v || v === currentSlot(now); };
 export const iconPrefix = t => (t && CHORE_ICONS.includes(t.icon) ? t.icon + ' ' : '');
 
 // '<emoji> ' for a member with a valid avatar, else '' (tampered DB values are never rendered).
@@ -97,6 +103,8 @@ export function initialLastDone(freq, now = Date.now()) {
     return s.getTime() - 1;
   }
   const d = new Date(now);
+  const md = kind === 'monthly' ? validMonthDay(freq.monthDay) : 0;
+  if (md) return prevMonthDayDate(d, md).getTime(); // set day (#255): last occurrence before today, so due on the next one
   if (kind === 'monthly') { // due today; on the 29th-31st the clamped month is shorter, so move the anchor on until the cycle reaches today (#307)
     const a = addMonthClamped(d, -1);
     while (daysSince(a.getTime(), now) > cycleDays('monthly', a.getTime())) a.setDate(a.getDate() + 1);
@@ -116,10 +124,45 @@ export function addMonthClamped(date, n) {
   return d;
 }
 
-// Whole local days in the chore's cycle that started at `lastDone`. Monthly follows the calendar (#137).
+// Monthly chore on a set day (#255): 1-28 or 'last' (month end). Returns the number or 'last', else 0 (invalid).
+export function validMonthDay(v) {
+  if (v === 'last') return 'last';
+  const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v;
+  return Number.isInteger(n) && n >= 1 && n <= 28 ? n : 0;
+}
+// "15th" / "1st" / "last day" for a monthly chore's set day ('' when none).
+export function monthDayLabel(v) {
+  const md = validMonthDay(v);
+  if (!md) return '';
+  if (md === 'last') return 'last day';
+  return md + (md % 100 >= 11 && md % 100 <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[md % 10] || 'th'));
+}
+// Date (same time of day as `from`) of the set day in the month `k` months from `from`'s month.
+function monthDayIn(from, md, k) {
+  const d = new Date(from);
+  d.setDate(1);
+  d.setMonth(d.getMonth() + k);
+  d.setDate(md === 'last' ? new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate() : md);
+  return d;
+}
+// First set-day occurrence strictly after `from`'s calendar day.
+export function nextMonthDayDate(from, md) {
+  const a = monthDayIn(from, md, 0);
+  return daysSince(from, a) > 0 ? a : monthDayIn(from, md, 1);
+}
+// Most recent set-day occurrence strictly before `from`'s calendar day.
+function prevMonthDayDate(from, md) {
+  const a = monthDayIn(from, md, 0);
+  return daysSince(a, from) > 0 ? a : monthDayIn(from, md, -1);
+}
+
+// Whole local days in the chore's cycle that started at `lastDone`. Monthly follows the calendar (#137);
+// with a set day (#255) the cycle ends on the next occurrence of that day after `lastDone`.
 export function cycleDays(f, lastDone) {
   const freq = f && typeof f === 'object' ? f.freq : f;
   if (freq !== 'monthly') return freqDays(f);
+  const md = f && typeof f === 'object' ? validMonthDay(f.monthDay) : 0;
+  if (md) return daysSince(lastDone || 0, nextMonthDayDate(new Date(lastDone || 0), md).getTime());
   return daysSince(lastDone || 0, addMonthClamped(new Date(lastDone || 0), 1).getTime());
 }
 
@@ -152,6 +195,7 @@ export function freqLabel(t) {
   return t.freq === 'weekdays'
     ? ((t.days || []).map(Number).sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(d => DAY_NAMES[d]).join(', ') || 'No days') + (validEveryWeeks(t.everyWeeks) > 1 ? ' · every ' + validEveryWeeks(t.everyWeeks) + ' wks' : '')
     : t.freq === 'interval' ? 'Every ' + (validInterval(t.intervalDays) || 7) + ' days'
+    : t.freq === 'monthly' && validMonthDay(t.monthDay) ? 'monthly · ' + monthDayLabel(t.monthDay)
     : t.freq;
 }
 
@@ -524,13 +568,27 @@ export function goalProgress(member, rewards) {
   return { reward: r, points, cost, pct: Math.min(100, Math.floor(points / cost * 100)), ready: points >= cost };
 }
 
-export function goalHTML(member, rewards) {
+// "about N days/weeks" until the member can afford their goal at their pace over the last 4 weeks (#499).
+export function goalEta(member, reward, history, now = Date.now()) {
+  if (!member || !reward || !(Number(reward.cost) > 0)) return '';
+  const need = Number(reward.cost) - Math.max(0, Number(member.points) || 0);
+  if (need <= 0) return 'Ready to request!';
+  const earned = memberWeeks(history, member.name, now).reduce((s, w) => s + w.points, 0);
+  if (!(earned > 0)) return '';
+  const days = Math.max(1, Math.ceil(need / (earned / 28)));
+  if (days < 14) return 'about ' + days + (days === 1 ? ' day' : ' days');
+  const weeks = Math.round(days / 7);
+  return 'about ' + weeks + ' weeks';
+}
+
+export function goalHTML(member, rewards, history, now = Date.now()) {
   const g = goalProgress(member, rewards);
   if (!g) return '';
+  const eta = !g.ready && history ? goalEta(member, g.reward, history, now) : '';
   const shown = Math.min(g.points, g.cost);
   return '<span class="goal-wrap">' +
     '<span class="goal-text">🎯 ' + esc(g.reward.name) + ' ' + shown + '/' + g.cost +
-    (g.ready ? ' <b>Ready to request!</b>' : '') + '</span>' +
+    (g.ready ? ' <b>Ready to request!</b>' : '') + (eta ? ' · ' + esc(eta) + ' to go' : '') + '</span>' +
     '<span class="goal-bar" role="progressbar" aria-label="' + esc('Goal: ' + g.reward.name) + '" aria-valuemin="0" aria-valuemax="' + g.cost +
     '" aria-valuenow="' + shown + '"><span class="goal-fill" style="width:' + g.pct + '%"></span></span></span>';
 }
