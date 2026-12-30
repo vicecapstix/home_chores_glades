@@ -86,7 +86,6 @@ body[data-readonly] .check { cursor: default; }
 body[data-readonly] #readonly-banner { position: static; }
 body[data-readonly] .add-bar, body[data-readonly] .member-add, body[data-readonly] #btn-select,
 body[data-readonly] #btn-admin, body[data-readonly] #btn-switch-user, body[data-readonly] #bulk-bar,
-body[data-readonly] #filters,
 body[data-readonly] #chore-search { display: none !important; }
 #tv-clock, #tv-strip, #tv-tomorrow { display: none; }
 #tv-next { display: none; }
@@ -541,6 +540,7 @@ body.tv-night::after { content: ''; position: fixed; inset: 0; background: rgba(
 .day-chips.hidden { display: none; }
 .edit-interval { width: 70px; padding: 6px 8px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); font-size: 0.85rem; font-family: inherit; background: var(--bg); color: var(--text); }
 .edit-interval.hidden, #new-interval.hidden, .edit-everyweeks.hidden, #new-everyweeks.hidden { display: none; }
+.edit-monthday.hidden, #new-monthday.hidden { display: none; }
 .day-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .day-chip span { display: inline-block; min-width: 40px; min-height: 36px; line-height: 36px; text-align: center; border: 1px solid var(--border); border-radius: 20px; font-size: 0.8rem; cursor: pointer; background: var(--surface); color: var(--muted); }
 .day-chip input:checked + span { background: var(--accent); color: #fff; border-color: var(--accent); }
@@ -580,6 +580,7 @@ body.tv-night::after { content: ''; position: fixed; inset: 0; background: rgba(
   /* stack the two toasts instead of overlapping */
   .toast { max-width: calc(100vw - 2 * var(--space-md)); right: var(--space-md); }
   #undo-toast { left: var(--space-md); right: var(--space-md); bottom: calc(var(--space-lg) + 3rem); }
+  .toast, #undo-toast { z-index: 999; } /* stay visible above the tick-note bar (#493) */
 }
 
 /* TV DASHBOARD (body.tv = ?readonly=1; works from 900px because many TV browsers report 960x540 / 1280x720) */

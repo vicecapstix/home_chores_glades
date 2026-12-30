@@ -4,6 +4,7 @@ import './style.css';
 import { onValue, ref } from 'firebase/database';
 import { watchConnection, markSynced, isDisconnected, setPendingCount, setLastUpdated } from './connection.js';
 import { setPendingHandler, retrySync } from './pending.js';
+import { updateSyncChip, retryAllSync } from './syncchip.js';
 
 import { FB_URL, READONLY } from './config.js';
 import { state, getMembers, applySnapshot, migrateLegacyMembers } from './state.js';
@@ -32,7 +33,7 @@ import {
 
 import {
   checkTaskResets,
-  addTask, editTask, saveTask, approveCheck, sendBackCheck,
+  addTask, editTask, saveTask, monthDayOptions, approveCheck, sendBackCheck,
   toggleTask, deleteTask, duplicateTask,
   toggleSubtasks, toggleSubtask, addSubtask, removeSubtask,
   claimTask, moveTask, skipTask, clearDoneOnes,
@@ -59,6 +60,7 @@ import {
 import { initNotifications, enableNotifications } from './notifications.js';
 import { toggleQuietHours } from './quiethours.js';
 import { chooseMorning } from './morning.js';
+import { chooseEvening } from './evening.js';
 import { cycleHeadsUp } from './headsup.js';
 
 // ── Bound session helpers ─────────────────────────────────────────────────────
@@ -148,7 +150,7 @@ initCardArrowNav();
   if (!authRes.ok) showToast(describeAuthFailure(authRes));
   let firstLoad = true;
   watchConnection(db, { onValue, ref });
-  setPendingHandler(n => { setPendingCount(n); render(); });
+  setPendingHandler(n => { setPendingCount(n); updateSyncChip(n); render(); });
   // /admins {uid: name}: readable when signed in, never client-writable (#97)
   onValue(ref(db, 'admins'), snap => { state.admins = snap.val() || null; render(); },
     () => { state.admins = null; });
@@ -212,7 +214,8 @@ initCardArrowNav();
 })();
 
 // ── DOM event listeners ───────────────────────────────────────────────────────
-document.getElementById('new-freq').addEventListener('change', e => { document.getElementById('new-days').classList.toggle('hidden', e.target.value !== 'weekdays'); document.getElementById('new-everyweeks').classList.toggle('hidden', e.target.value !== 'weekdays'); document.getElementById('new-interval').classList.toggle('hidden', e.target.value !== 'interval'); });
+document.getElementById('new-freq').addEventListener('change', e => { document.getElementById('new-days').classList.toggle('hidden', e.target.value !== 'weekdays'); document.getElementById('new-everyweeks').classList.toggle('hidden', e.target.value !== 'weekdays'); document.getElementById('new-interval').classList.toggle('hidden', e.target.value !== 'interval'); document.getElementById('new-monthday').classList.toggle('hidden', e.target.value !== 'monthly'); });
+document.getElementById('new-monthday').innerHTML = monthDayOptions('');
 document.getElementById('new-task').addEventListener('keydown', e => { if (e.key === 'Enter') addTask(_isAdmin); });
 document.getElementById('new-member').addEventListener('keydown', e => { if (e.key === 'Enter') addMember(_isAdmin); });
 
@@ -240,7 +243,7 @@ window.memberSelect  = name  => memberSelect(name);
 window.memberPinKey  = digit => memberPinKey(digit);
 window.memberPinDel  = ()    => memberPinDel();
 window.memberPinBack = ()    => memberPinBack();
-window.switchUser    = ()    => switchUser(window._fcLoginCallback);
+window.switchUser    = ()    => { hideTickNote(); switchUser(window._fcLoginCallback); };
 
 // Theme & misc
 window.installApp     = ()    => installApp();
@@ -256,6 +259,7 @@ window.toggleNewNote = function() {
 // Tasks
 window.enableNotifications = () => enableNotifications();
 window.chooseMorning = () => chooseMorning();
+window.chooseEvening = () => chooseEvening();
 window.cycleHeadsUp = () => cycleHeadsUp();
 window.toggleQuietHours = () => toggleQuietHours();
 window.addTask       = ()         => addTask(_isAdmin);
@@ -269,6 +273,7 @@ window.cancelEdit    = function(id) {
   if (t && card) card.outerHTML = cardHTML(t);
 };
 window.retrySync = id => retrySync(id);
+window.retryAllSync = () => retryAllSync();
 window.toggleTask    = id         => toggleTask(id, _currentMember, _isAdmin);
 window.deleteTask    = id         => deleteTask(id, _isAdmin);
 window.duplicateTask = id         => duplicateTask(id, _isAdmin);

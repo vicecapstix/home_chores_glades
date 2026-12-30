@@ -50,7 +50,13 @@ export function computeResumePatch(pause, tasks, members, endMs, today = localDa
   const days = Math.round(dur / DAY);
   const sinceDay = localDateStr(new Date(since));
   Object.values(members).forEach(m => {
-    if (!m.lastStreakDate || m.lastStreakDate > sinceDay) return;
+    if (!m.lastStreakDate) return;
+    if (m.lastStreakDate > sinceDay) { // ticked inside the pause (#492): keep the streak alive, never later than today
+      const y = parseLocal(today); y.setDate(y.getDate() - 1);
+      const yest = localDateStr(y);
+      if (!m.awaySince && m.lastStreakDate < yest) patch['members/' + m.name + '/lastStreakDate'] = yest;
+      return;
+    }
     const mDays = Math.round(shiftFor(m, since, dur, endMs) / DAY);
     if (mDays <= 0) return;
     const d = parseLocal(m.lastStreakDate);

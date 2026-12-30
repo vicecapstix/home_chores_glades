@@ -321,12 +321,14 @@
   <button class="theme-toggle hidden" id="btn-notify" onclick="window.enableNotifications()" title="Enable overdue reminders" aria-label="Enable overdue reminders">🔔</button>
   <button class="theme-toggle hidden" id="btn-quiet" onclick="window.toggleQuietHours()" title="Quiet hours" aria-label="Quiet hours">🔕</button>
   <button class="theme-toggle hidden" id="btn-morning" onclick="window.chooseMorning()" title="Morning reminder" aria-label="Morning reminder">🌅</button>
+  <button class="theme-toggle hidden" id="btn-evening" onclick="window.chooseEvening()" title="Evening reminder" aria-label="Evening reminder">🌇</button>
   <button class="theme-toggle hidden" id="btn-headsup" onclick="window.cycleHeadsUp()" title="Heads-up before due time" aria-label="Heads-up before due time">⏰</button>
   <button class="theme-toggle" onclick="window.toggleTheme()" title="Theme: Auto. Tap for Light" aria-label="Theme: Auto. Tap for Light" id="theme-btn">🌓</button>
   <button class="theme-toggle" onclick="window.cycleTextSize()" title="Text size: Normal. Tap for Large" aria-label="Text size: Normal. Tap for Large" id="textsize-btn">A</button>
   <button class="theme-toggle" onclick="window.openLeaderboard()" title="Leaderboard" aria-label="Leaderboard">🏆</button>
   <button class="theme-toggle" onclick="window.openHistory()" title="Activity" aria-label="Activity">🕘</button>
   <button class="theme-toggle" onclick="window.openWeek()" title="Week" aria-label="Week planner">🗓</button>
+  <button class="theme-toggle hidden" id="btn-sync" onclick="window.retryAllSync()" title="Not synced. Tap to retry" aria-label="Changes not synced. Tap to retry">⏳ <span id="sync-count">0</span></button>
   <button class="theme-toggle hidden" id="btn-tocheck" onclick="window.openToCheck()" title="To check" aria-label="To check (0)">✅ <span id="tocheck-count">0</span></button>
   <button class="theme-toggle" onclick="window.openRewards()" title="Rewards" aria-label="Rewards" style="position:relative">🎁<span id="rewards-badge" class="rewards-badge hidden" aria-label="pending requests"></span></button>
   <button class="theme-toggle" onclick="window.openStats()" title="Stats" aria-label="Stats">📊</button>
@@ -402,6 +404,8 @@
     </select>
     <label for="new-interval" class="sr-only">Repeat every N days (2 to 60)</label>
     <input type="number" id="new-interval" class="hidden" min="2" max="60" step="1" inputmode="numeric" placeholder="Days" style="width:70px;height:40px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:0.9rem;padding:0 10px;font-family:inherit;" />
+    <label for="new-monthday" class="sr-only">Monthly on day</label>
+    <select id="new-monthday" class="hidden"></select>
     <div id="new-days" class="day-chips hidden" role="group" aria-label="Days of the week">
       <label class="day-chip"><input type="checkbox" value="1" /><span>Mon</span></label><label class="day-chip"><input type="checkbox" value="2" /><span>Tue</span></label><label class="day-chip"><input type="checkbox" value="3" /><span>Wed</span></label><label class="day-chip"><input type="checkbox" value="4" /><span>Thu</span></label><label class="day-chip"><input type="checkbox" value="5" /><span>Fri</span></label><label class="day-chip"><input type="checkbox" value="6" /><span>Sat</span></label><label class="day-chip"><input type="checkbox" value="0" /><span>Sun</span></label>
     </div>

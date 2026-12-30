@@ -18,7 +18,7 @@ src/
   main.js          — entry point: bootstrap, window.* handlers, event listeners
   config.js        — constants: FB_URL, PCOLS, CATEGORIES, BADGES, READONLY
   state.js         — central mutable state object; applySnapshot, migrateLegacyMembers
-  firebase.js      — Firebase init + all write helpers (writeState, patchTask, …)
+  firebase.js      — Firebase init + all write helpers (patchTask, patchPaths, …)
   auth.js          — login/session flow, member PIN, isAdmin, currentMember
   utils.js         — pure helpers: esc, sha256, dueStatus, taskPoints, freqDays, …
   ui.js            — showToast, toggleTheme, leaderboard, stats, templates, modals
@@ -29,6 +29,7 @@ src/
   notifications.js — overdue browser notifications (30-min interval check)
   quiethours.js    — device-local quiet hours (default 21:00-07:00, localStorage ff_quiet): holds notifications back, one summary when it ends; header 🔕 toggle
   morning.js       — device-local morning reminder time (localStorage ff_morning, off by default) + 🌅 header button; notifications.js sends one 'Good morning Bo - N chores today' per day (no Firebase)
+  evening.js       — device-local evening reminder time (localStorage ff_evening, off by default) + 🌇 header button; notifications.js sends one 'Bo - N chores still to do today' per day (no Firebase)
   headsup.js       — device-local heads-up before a chore's due time (localStorage ff_headsup: off/15/30 min, off by default) + ⏰ header button; notifications.js sends one local 'X is due at HH:MM' per chore per day (no Firebase)
   pending.js       — in-memory tracker of unsynced task writes (not-synced tag, retry)
   undo.js          — command-pattern undo stack (max 20, 5s toast window)
@@ -56,6 +57,7 @@ src/
   pwa.js           — service worker registration
   week.js          — "This week" planner modal with ‹ › to look at next week (projected, display only)
   weekics.js       — "Download calendar (.ics)" for the This week planner: built in the browser, no network, no writes
+  syncchip.js      — header chip '⏳ N' while task writes are unsynced + Retry all (in-memory pending.js counts, hidden on the TV, no Firebase) (#498)
   tocheck.js       — admin "To check" list + header count for parent checks; daily local notification (#239)
   redemptions.js   — reward requests: request, approve/deny, refund
   claims.js        — extra job claims: member logs an unlisted job, admin approves points (state/claims)
@@ -239,7 +241,7 @@ Every piece of user-supplied data injected into `innerHTML` or an `onclick` stri
   - `patchMember(name, fields)` — updates `state/members/<name>`
   - `patchRoot(fields)` — updates `state` directly (e.g. `history`)
   - `patchSubtask(taskId, subId, fields)` — updates a single subtask field
-- Use `writeState()` (full state write) only when multiple top-level fields change at once (e.g. adding a task also increments `nextId`)
+- Use `patchPaths({ 'tasks/<id>': …, nextId: … })` (one multi-path update) when several top-level fields change at once (e.g. adding a task also increments `nextId`). Never `set` the whole of `/state`: it deletes every key not listed
 - Every Firebase call must be wrapped in try/catch with `showToast()` for errors
 
 ### Task data shape
@@ -249,6 +251,7 @@ Every piece of user-supplied data injected into `innerHTML` or an `onclick` stri
   name,
   freq,          // 'daily'|'weekdays'|'weekly'|'fortnightly'|'monthly'|'once'|'interval'
   intervalDays,  // whole days between resets, only used when freq === 'interval' ("Every N days")
+  monthDay,      // 1-28 or 'last', only used when freq === 'monthly' (set day of the month; omitted = a month after last done)
   days,          // number[] 0-6 (Sun=0), only used when freq === 'weekdays'
   everyWeeks,    // 2-4: weekdays chore repeats every N weeks (omitted = every week); off-weeks are never due and don't reset (weekIsOn() in src/utils.js)
   weekAnchor,    // Monday YYYY-MM-DD of an "on" week, set when saved with everyWeeks >= 2 (omitted otherwise)

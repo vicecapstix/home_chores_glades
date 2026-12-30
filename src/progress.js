@@ -1,7 +1,7 @@
 // "My progress" modal (#149): last 4 weeks of points and completions. Display only, computed from state.history.
 import { state } from './state.js';
 import { openModal } from './modals.js';
-import { esc, memberWeeks } from './utils.js';
+import { esc, memberWeeks, goalHTML } from './utils.js';
 import { renderProgressCal } from './progresscal.js';
 
 function weekName(ws) {
@@ -28,7 +28,7 @@ export function openProgress(name, isAdminFn, currentMemberFn) {
   const me = currentMemberFn();
   if (!name || (name !== me && !isAdminFn())) return;
   document.getElementById('progress-title').textContent = '📈 Progress — ' + name;
-  document.getElementById('progress-list').innerHTML = progressHTML(state.history, name);
+  document.getElementById('progress-list').innerHTML = goalHTML(state.members[name], state.rewards, state.history) + progressHTML(state.history, name);
   renderProgressCal(name, 0);
   openModal('progress-modal');
 }
