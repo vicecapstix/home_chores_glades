@@ -7,6 +7,7 @@ import { patchPaths } from './firebase.js';
 import { showToast } from './ui.js';
 import { isDisconnected } from './connection.js';
 import { initialLastDone, isOffNow, localDateStr, validDateStr } from './utils.js';
+import { writeBlocked } from './writegate.js';
 
 let _busy = false;
 
@@ -28,6 +29,7 @@ export function checkOffExpiry(now = Date.now()) {
 // Admin: switch a chore back on before its date (#301). Same patch as the automatic switch-back.
 export async function switchOnNow(id, isAdminFn, now = Date.now()) {
   if (READONLY || !isAdminFn()) return;
+  if (writeBlocked(showToast)) return;
   const t = state.tasks && state.tasks[id];
   if (!t || !isOffNow(t, now)) return;
   const paths = { ['tasks/' + id + '/offUntil']: null };

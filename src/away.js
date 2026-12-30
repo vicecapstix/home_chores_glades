@@ -5,6 +5,7 @@ import { state, getMembers } from './state.js';
 import { READONLY } from './config.js';
 import { patchMember, patchPaths } from './firebase.js';
 import { showToast } from './ui.js';
+import { writeBlocked, isLive } from './writegate.js';
 import { isDisconnected } from './connection.js';
 import { esc, jsq, localDateStr, awayText } from './utils.js';
 
@@ -39,6 +40,7 @@ export function computeReturnPatch(member, tasks, endMs, today = localDateStr(ne
 export async function setAway(name, until, isAdminFn) {
   if (READONLY || !isAdminFn()) return false;
   if (!state.members[name]) return false;
+  if (writeBlocked(showToast)) return false;
   if (!DATE_RE.test(until || '') || until < localDateStr()) { showToast('Pick a return date from today on'); return false; }
   const fields = { awayUntil: until };
   if (!(state.members[name].awayUntil && state.members[name].awaySince)) fields.awaySince = Date.now(); // extending keeps the original start (#230)
@@ -61,6 +63,7 @@ async function endAway(name, endMs, overlapMs = 0) {
 
 export async function clearAway(name, isAdminFn) {
   if (READONLY || !isAdminFn() || !state.members[name] || !state.members[name].awayUntil) return false;
+  if (writeBlocked(showToast)) return false;
   const now = Date.now(), m = state.members[name], p = state.pause;
   // Back now during a house pause: the later resume shifts the pause time itself, so take it off here (#429).
   const overlap = p && p.since ? Math.max(0, now - Math.max(m.awaySince || now, p.since)) : 0;
@@ -71,7 +74,7 @@ export async function clearAway(name, isAdminFn) {
 
 // Any editing client ends an expired away period (start of the day after awayUntil).
 export function checkAwayExpiry(now = Date.now()) {
-  if (READONLY || isDisconnected() || state.pause) return; // offline copy can be stale (#428); paused: the resume ends expired away periods by the union (#391)
+  if (READONLY || !isLive() || isDisconnected() || state.pause) return; // offline copy can be stale (#428); paused: the resume ends expired away periods by the union (#391)
   const today = localDateStr(new Date(now));
   Object.values(state.members).forEach(m => {
     if (!m || !m.awayUntil || !DATE_RE.test(m.awayUntil) || today <= m.awayUntil) return;

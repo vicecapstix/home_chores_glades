@@ -5,6 +5,7 @@ import { showToast } from './ui.js';
 import { esc, jsq, todayProgress } from './utils.js';
 import { inQuietHours } from './quiethours.js';
 import { showLocalNotification, notificationsSupported } from './notifications.js';
+import { writeBlocked } from './writegate.js';
 
 // Parent nudge (#436): an admin taps 🔔 on a member's overdue / due chore; the member's device shows a banner and
 // (if allowed, outside quiet hours) one local notification. Stored at state/nudges/<id> = { id, taskId, taskName, to, by, at }.
@@ -31,6 +32,7 @@ export const canNudge = (t, isAdmin, now = Date.now()) => !READONLY && !!isAdmin
 
 export async function sendNudge(taskId, isAdminFn, currentMemberFn) {
   if (READONLY || !isAdminFn()) return false;
+  if (writeBlocked(showToast)) return false;
   const now = Date.now(), t = state.tasks?.[taskId];
   if (!nudgeable(t, now)) { showToast('Nothing to nudge'); return false; }
   if (all().some(n => n.taskId === taskId && !nudgeExpired(n, now))) { showToast('Already nudged'); return false; }
@@ -57,6 +59,7 @@ export async function sendNudge(taskId, isAdminFn, currentMemberFn) {
 // The member taps OK on their own nudge.
 export async function dismissNudge(id, currentMemberFn) {
   if (READONLY) return false;
+  if (writeBlocked(showToast)) return false;
   const n = state.nudges?.[id], me = currentMemberFn();
   if (!n || !me || n.to !== me) return false;
   if (busy.has(id)) return false;

@@ -5,6 +5,7 @@ import { READONLY } from './config.js';
 import { patchMember } from './firebase.js';
 import { showToast } from './ui.js';
 import { esc, jsq } from './utils.js';
+import { writeBlocked } from './writegate.js';
 
 // Pure: 'MM-DD' for a real calendar day (29 Feb allowed), else ''.
 export function validBirthday(v) {
@@ -43,6 +44,7 @@ export function renderBirthdayBanner(members = state.members, now = new Date()) 
 // Admin only. '' clears it.
 export async function setBirthday(name, value, isAdminFn) {
   if (READONLY || !isAdminFn()) return;
+  if (writeBlocked(showToast)) return;
   if (!state.members[name]) return;
   const v = String(value || '').trim();
   const b = validBirthday(v);

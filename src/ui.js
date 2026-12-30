@@ -1,6 +1,7 @@
 import { state, getMembers, memberColor } from './state.js';
 import { PCOLS, BADGES, CATEGORIES, READONLY } from './config.js';
 import { openModal, closeModal } from './modals.js';
+import { writeBlocked } from './writegate.js';
 import { patchPaths } from './firebase.js';
 import { CHORE_ICONS, validTimeOfDay, validEveryWeeks, getWeekStart, esc, num, jsq, avatarPrefix, sha256, initialLastDone, validInterval, validMonthDay, validTime, dueStatus, localDateStr, currentStreak, currentWeekPoints, weekRecap, lastWeekChampion, monthRecap, freezeTag, validPoints, validMinutes, payoutList } from './utils.js';
 import { cycleTheme, initTheme } from './theme.js';
@@ -268,6 +269,7 @@ export function templateTask(t) {
 
 export function saveTemplate() {
   if (READONLY || !isAdmin()) return;
+  if (writeBlocked(showToast)) return;
   const input = document.getElementById('tpl-name-input');
   const name = input.value.trim();
   if (!name) { showToast('Enter a template name'); return; }
@@ -290,6 +292,7 @@ export function saveTemplate() {
 
 export function applyTemplate(id) {
   if (READONLY || !isAdmin()) return;
+  if (writeBlocked(showToast)) return;
   const tpl = (state.templates || {})[id];
   if (!tpl) return;
   let added = 0;
@@ -328,6 +331,7 @@ export function applyTemplate(id) {
 
 export function deleteTemplate(id) {
   if (READONLY || !isAdmin()) return;
+  if (writeBlocked(showToast)) return;
   if (!confirm('Delete this template?')) return;
   delete state.templates[id];
   patchPaths({ ['templates/' + id]: null }).catch(err => showToast('Save failed: ' + (err.code || err.message)));
@@ -414,6 +418,7 @@ export async function setPinKey(digit) {
     const hash = await sha256(_setPinBuffer);
     _setPinBuffer = '';
     document.querySelectorAll('#setpin-dots .pin-dot').forEach(d => d.classList.remove('filled'));
+    if (writeBlocked(showToast)) return;
     if (!target || !state.members[target]) {
       document.getElementById('setpin-error').textContent = 'Member not found';
       return;

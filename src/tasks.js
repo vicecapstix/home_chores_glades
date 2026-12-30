@@ -2,6 +2,7 @@ import { state, getMembers } from './state.js';
 import { READONLY, BADGES, CATEGORIES } from './config.js';
 import { patchPaths, resetTasks, takeCheckPending, claimTaskPerson, adjustMemberPoints, appendHistory, removeHistoryEntry, patchTask, patchMember, patchRoot, removeTask, restoreTask, patchSubtask } from './firebase.js';
 import { showToast } from './ui.js';
+import { writeBlocked } from './writegate.js';
 import { lastTimesHTML } from './chorelast.js';
 import { pushUndo } from './undo.js';
 import { dropRetry } from './pending.js';
@@ -87,6 +88,7 @@ export function monthDayOptions(sel) {
 
 export async function addTask(isAdminFn) {
   if (READONLY || !isAdminFn()) return;
+  if (writeBlocked(showToast)) return;
   const name = document.getElementById('new-task').value.trim();
   if (!name) return;
   const freq    = document.getElementById('new-freq').value;
@@ -207,6 +209,7 @@ export function editTask(id, isAdminFn) {
 
 export async function saveTask(id, isAdminFn) {
   if (READONLY || !isAdminFn()) return;
+  if (writeBlocked(showToast)) return;
   const card = document.getElementById('tc-' + id);
   if (!card) return;
   const name = card.querySelector('.edit-name').value.trim();
@@ -331,6 +334,7 @@ const toggling = new Set();
 
 export async function toggleTask(id, currentMemberFn, isAdminFn) {
   if (READONLY || toggling.has(id)) return;
+  if (writeBlocked(showToast)) return;
   toggling.add(id);
   try { await runToggle(id, currentMemberFn, isAdminFn); } finally { toggling.delete(id); }
 }
@@ -385,6 +389,7 @@ export async function approveCheck(id, isAdminFn, currentMemberFn) {
 // Admin: "Not yet". Clears the request and stores an optional short reason; no points.
 export async function sendBackCheck(id, reason, isAdminFn) {
   if (READONLY || !isAdminFn()) return;
+  if (writeBlocked(showToast)) return;
   const t = state.tasks[id];
   if (!t || !t.checkPending || checking.has(id)) return;
   checking.add(id);
@@ -513,6 +518,7 @@ async function applyToggle(id, t, awardee, nowTs, isAdminFn, checkedBy, pending)
 
 export async function deleteTask(id, isAdminFn) {
   if (READONLY || !isAdminFn()) return;
+  if (writeBlocked(showToast)) return;
   const t = state.tasks[id];
   if (!t) return;
   const savedData = { ...t };
@@ -529,6 +535,7 @@ const COPY_DROP = ['id', 'done', 'lastDone', 'lastDoneBy', 'lastDonePoints', 'la
   'prevStreak', 'prevStreakDate', 'prevFreezes', 'skippedAt', 'checkPending', 'checkNote', 'subtasks', 'order', 'name'];
 export async function duplicateTask(id, isAdminFn) {
   if (READONLY || !isAdminFn()) return;
+  if (writeBlocked(showToast)) return;
   const t = state.tasks[id];
   if (!t) return;
   const nid = 't' + Date.now();
@@ -559,6 +566,7 @@ export function toggleSubtasks(taskId) {
 
 export async function toggleSubtask(taskId, subId, currentMemberFn, isAdminFn) {
   if (READONLY || !currentMemberFn || !isAdminFn) return;
+  if (writeBlocked(showToast)) return;
   const t = state.tasks[taskId];
   if (!t?.subtasks?.[subId]) return;
   const blocked = ownershipBlock(t, currentMemberFn(), isAdminFn);
@@ -570,6 +578,7 @@ export async function toggleSubtask(taskId, subId, currentMemberFn, isAdminFn) {
 
 export async function addSubtask(taskId, isAdminFn) {
   if (READONLY || !isAdminFn()) return;
+  if (writeBlocked(showToast)) return;
   const card = document.getElementById('tc-' + taskId);
   if (!card) return;
   const inp  = card.querySelector('.subtask-add input');
@@ -586,6 +595,7 @@ export async function addSubtask(taskId, isAdminFn) {
 
 export async function removeSubtask(taskId, subId, isAdminFn) {
   if (READONLY || !isAdminFn()) return;
+  if (writeBlocked(showToast)) return;
   const t = state.tasks[taskId];
   if (!t?.subtasks) return;
   delete t.subtasks[subId];
@@ -596,6 +606,7 @@ export async function removeSubtask(taskId, subId, isAdminFn) {
 
 export async function claimTask(id, currentMemberFn) {
   if (READONLY) return;
+  if (writeBlocked(showToast)) return;
   const member = currentMemberFn();
   if (!member) { showToast('Select a member first'); return; }
   const t = state.tasks[id];
@@ -614,6 +625,7 @@ export async function claimTask(id, currentMemberFn) {
 // No points, no history, no streak: only lastDone/skippedAt move.
 export async function skipTask(id, isAdminFn) {
   if (READONLY || !isAdminFn()) return;
+  if (writeBlocked(showToast)) return;
   const t = state.tasks[id];
   if (!t || t.freq === 'once' || t.done) return;
   const prev = { lastDone: t.lastDone ?? 0, skippedAt: t.skippedAt ?? null };
@@ -660,6 +672,7 @@ export function moveOrders(peerIds, tasks, id, dir) {
 
 export async function moveTask(id, dir, isAdminFn) {
   if (READONLY || !isAdminFn()) return;
+  if (writeBlocked(showToast)) return;
   if (dir !== -1 && dir !== 1) return;
   const card = document.getElementById('tc-' + id);
   const section = card?.closest('.section');
@@ -682,6 +695,7 @@ export async function moveTask(id, dir, isAdminFn) {
 // History is untouched; the undo toast restores the tasks in one multi-path update too.
 export async function clearDoneOnes(isAdminFn) {
   if (READONLY || !isAdminFn()) return;
+  if (writeBlocked(showToast)) return;
   const ids = Object.keys(state.tasks).filter(id => isStaleDoneOnce(state.tasks[id]));
   if (!ids.length) return;
   if (!confirm('Delete ' + ids.length + ' done one-off chore' + (ids.length > 1 ? 's' : '') + '? History is kept.')) return;

@@ -2,6 +2,7 @@ import { state } from './state.js';
 import { READONLY } from './config.js';
 import { patchRoot, spendPoints, refundPoints, decideRedemption, takePendingRedemption, reserveStock, releaseStock } from './firebase.js';
 import { showToast } from './ui.js';
+import { writeBlocked } from './writegate.js';
 import { pushUndo } from './undo.js';
 import { getWeekStart, rewardOpenOn, rewardDaysText } from './utils.js';
 
@@ -59,6 +60,7 @@ export function usedThisWeek(redemptions, rewardId, member, now = Date.now()) {
 
 export async function requestReward(rewardId, currentMemberFn, noteText) {
   if (READONLY || busy) return;
+  if (writeBlocked(showToast)) return;
   const me = currentMemberFn();
   const m = me && state.members[me];
   const reward = state.rewards?.[rewardId];
@@ -118,6 +120,7 @@ export async function requestReward(rewardId, currentMemberFn, noteText) {
 // Admin approves or denies a pending request. Deny refunds the points.
 export async function decideRequest(id, status, isAdminFn, currentMemberFn) {
   if (READONLY || !isAdminFn()) return;
+  if (writeBlocked(showToast)) return;
   if (status !== 'approved' && status !== 'denied') return;
   const r = state.redemptions?.[id];
   if (!r || r.status !== 'pending' || deciding) return;
@@ -140,6 +143,7 @@ export async function decideRequest(id, status, isAdminFn, currentMemberFn) {
 // Admin marks an approved reward as handed over (#173). Status stays 'approved'.
 export async function markGiven(id, isAdminFn, currentMemberFn) {
   if (READONLY || !isAdminFn()) return;
+  if (writeBlocked(showToast)) return;
   const r = state.redemptions?.[id];
   if (!r || r.status !== 'approved' || r.givenAt) return;
   const at = Date.now(), by = currentMemberFn() || 'admin';

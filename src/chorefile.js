@@ -7,6 +7,7 @@ import { showToast } from './ui.js';
 import { openModal, closeModal } from './modals.js';
 import { makeTask } from './starter.js';
 import { CHORE_ICONS, validTimeOfDay, validEveryWeeks, esc, localDateStr, validInterval, validMonthDay, validTime, validPoints, validMinutes, validDateStr, parseLocalDate } from './utils.js';
+import { writeBlocked } from './writegate.js';
 
 export const CHORE_FILE_KIND = 'familyflow-chores';
 export const MAX_CHORES = 200, MAX_FILE_BYTES = 200 * 1024;
@@ -147,6 +148,7 @@ export function cancelChoreUpload() { _pending = null; closeModal('chores-upload
 // Adds the previewed chores as "Anyone", not done. Names that appeared since the preview are skipped again.
 export async function confirmChoreUpload(isAdminFn) {
   if (READONLY || !isAdminFn() || !_pending) return 0;
+  if (writeBlocked(showToast)) return 0;
   const have = existingNames(), chores = _pending.chores.filter(c => !have.has(key(c.name)));
   if (!chores.length) { showToast('Nothing new to add'); return 0; }
   const { paths } = addPayload(chores, state.nextId);

@@ -5,6 +5,7 @@ import { READONLY } from './config.js';
 import { patchRoot } from './firebase.js';
 import { showToast } from './ui.js';
 import { esc, localDateStr } from './utils.js';
+import { writeBlocked } from './writegate.js';
 
 export const DOUBLE_MULTS = [2, 3];
 
@@ -37,6 +38,7 @@ export function renderDoublePointsBanner(dp = state.doublePoints, now = new Date
 // Admin only.
 export async function setDoublePoints(date, mult, isAdminFn) {
   if (READONLY || !isAdminFn()) return false;
+  if (writeBlocked(showToast)) return false;
   const v = validDoublePoints(date, mult);
   if (!v) { showToast('Pick a date from today on, and ×2 or ×3'); return false; }
   try { await patchRoot({ doublePoints: v }); state.doublePoints = v; showToast('Double-points day set'); return true; }
@@ -45,6 +47,7 @@ export async function setDoublePoints(date, mult, isAdminFn) {
 
 export async function clearDoublePoints(isAdminFn) {
   if (READONLY || !isAdminFn()) return false;
+  if (writeBlocked(showToast)) return false;
   try { await patchRoot({ doublePoints: null }); state.doublePoints = null; showToast('Double-points day cleared'); return true; }
   catch (err) { showToast('Save failed: ' + (err.code || err.message)); return false; }
 }

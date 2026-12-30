@@ -3,10 +3,12 @@ import { state } from './state.js';
 import { READONLY } from './config.js';
 import { patchMember } from './firebase.js';
 import { showToast } from './ui.js';
+import { writeBlocked } from './writegate.js';
 
 // rewardId '' / null clears. Members may only change their own goal; admins anyone's.
 export async function setGoal(target, rewardId, currentMemberFn, isAdminFn) {
   if (READONLY) return false;
+  if (writeBlocked(showToast)) return false;
   const m = state.members?.[target];
   if (!m) return false;
   if (target !== currentMemberFn() && !isAdminFn()) return false;

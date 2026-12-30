@@ -7,6 +7,7 @@ import { showToast } from './ui.js';
 import { openModal, closeModal } from './modals.js';
 import { pushUndo } from './undo.js';
 import { esc, todayProgress, isAwayNow, currentWeekPoints } from './utils.js';
+import { writeBlocked } from './writegate.js';
 
 const ID_RE = /^[A-Za-z0-9_-]+$/;
 let _plan = [];
@@ -41,6 +42,7 @@ export function openShareOut(isAdminFn) {
 
 export async function confirmShareOut(isAdminFn) {
   if (READONLY || !isAdminFn()) return false;
+  if (writeBlocked(showToast)) return false;
   // Chores someone else assigned or ticked since the preview opened are left alone.
   const todo = _plan.filter(p => state.tasks[p.id] && !state.tasks[p.id].person && !state.tasks[p.id].done && state.members[p.member]);
   closeModal('shareout-modal');

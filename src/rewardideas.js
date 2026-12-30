@@ -3,6 +3,7 @@ import { READONLY } from './config.js';
 import { patchRoot } from './firebase.js';
 import { showToast } from './ui.js';
 import { esc, jsq } from './utils.js';
+import { writeBlocked } from './writegate.js';
 
 // Reward ideas (#441): a member suggests a reward, a parent adds it to the catalog or dismisses it.
 // Stored at state/rewardIdeas/<id> = { id, member, name, note?, at }. Bounded: max 5 open per member, 30 in total.
@@ -32,6 +33,7 @@ export function openIdeas(member) {
 
 export async function suggestIdea(name, note, currentMemberFn) {
   if (READONLY) return false;
+  if (writeBlocked(showToast)) return false;
   const me = currentMemberFn();
   if (!me || !state.members[me]) { showToast('Select a member first'); return false; }
   const v = validateIdea(name, note);
@@ -54,6 +56,7 @@ export async function suggestIdea(name, note, currentMemberFn) {
 // Admin only: delete one idea.
 export async function dismissIdea(id, isAdminFn) {
   if (READONLY || !isAdminFn()) return false;
+  if (writeBlocked(showToast)) return false;
   if (!state.rewardIdeas?.[id]) return false;
   try { await patchRoot({ ['rewardIdeas/' + id]: null }); }
   catch (err) { showToast('Dismiss failed: ' + (err.code || err.message)); return false; }

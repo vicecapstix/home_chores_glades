@@ -7,6 +7,7 @@ import { patchRoot, patchPaths } from './firebase.js';
 import { showToast } from './ui.js';
 import { pushUndo } from './undo.js';
 import { esc, jsq, num, payoutList } from './utils.js';
+import { writeBlocked } from './writegate.js';
 
 export const PAYOUT_CAP = 52;
 let _busy = false;
@@ -47,6 +48,7 @@ export function owedHTML(member, rate = state.pocketMoney) {
 
 export async function setPocketMoney(pts, amount, isAdminFn) {
   if (READONLY || !isAdminFn()) return false;
+  if (writeBlocked(showToast)) return false;
   const v = validRate(pts, amount);
   if (!v) { showToast('Use whole points 1-1000 and an amount from 0.01 to 1000'); return false; }
   try { await patchRoot({ pocketMoney: v }); state.pocketMoney = v; showToast('Pocket money rate saved'); return true; }
@@ -55,6 +57,7 @@ export async function setPocketMoney(pts, amount, isAdminFn) {
 
 export async function clearPocketMoney(isAdminFn) {
   if (READONLY || !isAdminFn()) return false;
+  if (writeBlocked(showToast)) return false;
   try { await patchRoot({ pocketMoney: null }); state.pocketMoney = null; showToast('Pocket money turned off'); return true; }
   catch (err) { showToast('Save failed: ' + (err.code || err.message)); return false; }
 }
@@ -64,6 +67,7 @@ const keyOf = p => 'p' + p.at;
 // Admin only. Records {at, by, points}; undo removes exactly that entry (and restores any dropped by the cap).
 export async function markPaid(name, isAdminFn, currentMemberFn) {
   if (READONLY || !isAdminFn()) return false;
+  if (writeBlocked(showToast)) return false;
   const m = state.members[name];
   if (!m || !state.pocketMoney || _busy) return false;
   _busy = true;
