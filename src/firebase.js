@@ -10,6 +10,7 @@ let _app = null;
 let _live = true; // false while showing cached data, until the first live snapshot
 
 export function setWritesEnabled(v) { _live = !!v; }
+export function isLive() { return _live; } // false while the cached copy is showing (#512)
 
 export function initFirebase() {
   _app = initializeApp({ databaseURL: FB_URL }, 'homechores');
