@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { state } from '../src/state.js';
 
-vi.mock('../src/firebase.js', () => ({ patchRoot: vi.fn().mockResolvedValue(undefined), patchPaths: vi.fn(), patchMember: vi.fn(), spendPoints: vi.fn(), refundPoints: vi.fn(), decideRedemption: vi.fn() }));
+vi.mock('../src/firebase.js', () => ({ isLive: () => true, patchRoot: vi.fn().mockResolvedValue(undefined), patchPaths: vi.fn(), patchMember: vi.fn(), spendPoints: vi.fn(), refundPoints: vi.fn(), decideRedemption: vi.fn() }));
 vi.mock('../src/ui.js', () => ({ showToast: vi.fn(), MAX_TEMPLATES: 20, MAX_TEMPLATE_TASKS: 100 }));
 vi.mock('../src/undo.js', () => ({ pushUndo: vi.fn() }));
 import * as fb from '../src/firebase.js';
