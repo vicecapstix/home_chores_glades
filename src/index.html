@@ -473,6 +473,9 @@
   <select id="bulk-person"></select>
   <button onclick="window.bulkAssign()">Assign</button>
   <button onclick="window.bulkDelete()">Delete</button>
+  <select id="bulk-diff" aria-label="Set difficulty for selected chores"><option value="">Difficulty…</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select>
+  <select id="bulk-cat" aria-label="Set category for selected chores"><option value="">Category…</option><option value="none">No category</option><option>Kitchen</option><option>Bathroom</option><option>Bedroom</option><option>Garden</option><option>Living Room</option><option>Outdoor</option><option>Other</option></select>
+  <button onclick="window.bulkSetFields()">Set</button>
   <button onclick="window.toggleSelectMode()">Cancel</button>
 </div>
 
