@@ -331,6 +331,7 @@ export function applyTemplate(id) {
 
 export function deleteTemplate(id) {
   if (READONLY || !isAdmin()) return;
+  if (writeBlocked(showToast)) return;
   if (!confirm('Delete this template?')) return;
   delete state.templates[id];
   patchPaths({ ['templates/' + id]: null }).catch(err => showToast('Save failed: ' + (err.code || err.message)));

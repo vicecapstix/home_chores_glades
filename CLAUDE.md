@@ -41,6 +41,7 @@ src/
   chorestreak.js   — per-chore streak tag '🔁 N in a row' on cards and TV: computed at render time from history completions (display only)
   chorefile.js     — admin download/upload of the chore list only (preview, skips duplicates, one multi-path add)
   bonus.js         — admin ± Points: bonus/deduction with history entry + undo
+  bulkfields.js    — select mode: set difficulty/category on all selected chores, one patchPaths + undo (#500)
   cache.js         — device-local snapshot cache (localStorage) for offline start
   connection.js    — online/offline indicator (Firebase .info/connected)
   goal.js          — family daily goal bar + celebration (display only)

@@ -10,6 +10,7 @@ let _db = null;
 let _app = null;
 
 export function setWritesEnabled(v) { setLive(v); }
+export { isLive }; // false while the cached copy is showing (#512, #216)
 
 export function initFirebase() {
   _app = initializeApp({ databaseURL: FB_URL }, 'homechores');

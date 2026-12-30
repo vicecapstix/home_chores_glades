@@ -389,6 +389,7 @@ export async function approveCheck(id, isAdminFn, currentMemberFn) {
 // Admin: "Not yet". Clears the request and stores an optional short reason; no points.
 export async function sendBackCheck(id, reason, isAdminFn) {
   if (READONLY || !isAdminFn()) return;
+  if (writeBlocked(showToast)) return;
   const t = state.tasks[id];
   if (!t || !t.checkPending || checking.has(id)) return;
   checking.add(id);

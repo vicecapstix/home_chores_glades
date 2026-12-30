@@ -18,6 +18,7 @@ export function validateMemberName(name) {
 
 export async function addMember(isAdminFn) {
   if (READONLY || !isAdminFn()) return;
+  if (writeBlocked(showToast)) return;
   const inp  = document.getElementById('new-member');
   const name = inp.value.trim();
   if (!name || state.members[name]) return;
@@ -61,6 +62,7 @@ export async function backfillColors(isAdminFn) {
 
 export async function removeMember(name, isAdminFn, currentMemberFn, onSelfRemoved) {
   if (READONLY || !isAdminFn()) return;
+  if (writeBlocked(showToast)) return;
   const m = state.members[name];
   if (!m) return;
   const others = Object.keys(state.members).length - 1;
@@ -103,6 +105,7 @@ export async function removeMember(name, isAdminFn, currentMemberFn, onSelfRemov
 
 export async function setAvatar(name, avatar, isAdminFn) {
   if (READONLY || !isAdminFn()) return;
+  if (writeBlocked(showToast)) return;
   if (!state.members[name]) return;
   if (avatar && !AVATARS.includes(avatar)) return;
   try {
@@ -115,6 +118,7 @@ export async function setAvatar(name, avatar, isAdminFn) {
 // Returns true when the role was written. Demoting yourself asks first (#168).
 export async function toggleRole(name, isAdminFn, currentMemberFn) {
   if (READONLY || !isAdminFn()) return false;
+  if (writeBlocked(showToast)) return false;
   const m = state.members[name];
   if (!m) return false;
   if (m.role === 'admin' && Object.values(state.members).filter(x => x.role === 'admin').length <= 1) {
