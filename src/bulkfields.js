@@ -2,7 +2,7 @@
 // One multi-path update of tasks/<id>/difficulty and tasks/<id>/category only, with undo.
 import { state } from './state.js';
 import { READONLY, CATEGORIES } from './config.js';
-import { patchPaths } from './firebase.js';
+import { patchPaths, isLive } from './firebase.js';
 import { showToast } from './ui.js';
 import { pushUndo } from './undo.js';
 import { getSelectedIds, toggleSelectMode } from './render.js';
@@ -26,6 +26,8 @@ export function validBulkFields({ difficulty, category } = {}) {
 
 export async function applyBulkFields(ids, fields, isAdminFn) {
   if (READONLY || !isAdminFn()) return false;
+  // While the cached copy shows, patchPaths drops the write silently: say so instead of a false success (#216).
+  if (!isLive()) { showToast('Still connecting: try again in a moment'); return false; }
   const v = validBulkFields(fields);
   if (!v) { showToast('Pick a difficulty or a category'); return false; }
   const paths = {}, prev = {};

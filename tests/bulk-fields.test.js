@@ -3,9 +3,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { state } from '../src/state.js';
 
-const cfg = vi.hoisted(() => ({ READONLY: false }));
+const cfg = vi.hoisted(() => ({ READONLY: false, live: true }));
 vi.mock('../src/config.js', async orig => ({ ...(await orig()), get READONLY() { return cfg.READONLY; } }));
-vi.mock('../src/firebase.js', () => ({ patchPaths: vi.fn().mockResolvedValue(undefined) }));
+vi.mock('../src/firebase.js', () => ({ patchPaths: vi.fn().mockResolvedValue(undefined), isLive: () => cfg.live }));
 vi.mock('../src/ui.js', () => ({ showToast: vi.fn() }));
 vi.mock('../src/undo.js', () => ({ pushUndo: vi.fn() }));
 const sel = vi.hoisted(() => ({ ids: new Set(), toggled: 0 }));
@@ -17,7 +17,7 @@ import { validBulkFields, applyBulkFields, bulkSetFields } from '../src/bulkfiel
 
 const admin = () => true, member = () => false;
 beforeEach(() => {
-  vi.clearAllMocks(); cfg.READONLY = false; sel.ids = new Set(['a', 'b']); sel.toggled = 0;
+  vi.clearAllMocks(); cfg.READONLY = false; cfg.live = true; sel.ids = new Set(['a', 'b']); sel.toggled = 0;
   state.tasks = {
     a: { id: 'a', name: 'A', difficulty: 'easy', category: 'Kitchen' },
     b: { id: 'b', name: 'B', difficulty: 'hard' },
@@ -82,6 +82,18 @@ describe('bulk difficulty and category (#500)', () => {
     document.getElementById('bulk-diff').value = 'medium';
     expect(await bulkSetFields(member)).toBe(false);
     expect(patchPaths).not.toHaveBeenCalled();
+  });
+  it('cached copy: no write, no state change, no undo, connecting toast', async () => {
+    cfg.live = false;
+    expect(await applyBulkFields(['a', 'b'], { difficulty: 'medium' }, admin)).toBe(false);
+    expect(patchPaths).not.toHaveBeenCalled(); expect(pushUndo).not.toHaveBeenCalled();
+    expect(state.tasks.a.difficulty).toBe('easy');
+    expect(showToast).toHaveBeenCalledWith(expect.stringMatching(/Still connecting/));
+  });
+  it('non-admin while cached gets no toast', async () => {
+    cfg.live = false;
+    expect(await applyBulkFields(['a'], { difficulty: 'hard' }, member)).toBe(false);
+    expect(showToast).not.toHaveBeenCalled();
   });
   it('READONLY does nothing', async () => {
     cfg.READONLY = true;
