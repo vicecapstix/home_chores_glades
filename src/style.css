@@ -451,6 +451,25 @@ body[data-role="admin"] #btn-admin { display: flex; }
   --accent-fg: #7BD3A0; /* readable green on --accent-light in dark mode */
 }
 
+/* HIGH CONTRAST (#444): white page, black text, dark status colours (all text pairs >= 7:1), solid borders, thick focus rings */
+[data-theme="contrast"] {
+  --bg: #FFFFFF;
+  --surface: #FFFFFF;
+  --text: #000000;
+  --muted: #333333;
+  --border: #000000;
+  --accent: #00401F;
+  --accent-light: #DDF3E6;
+  --accent-fg: #00401F;
+  --warn: #8A0000;
+  --warn-light: #FFE3DE;
+  --soon: #5C3A00;
+  --soon-light: #FFF0B8;
+  --done: #000000;
+}
+[data-theme="contrast"] :focus-visible { outline: 3px solid #000; outline-offset: 2px; box-shadow: 0 0 0 5px #FFFFFF; }
+[data-theme="contrast"] .tag { border: 1px solid currentColor; }
+
 /* THEME TOGGLE BUTTON */
 .theme-toggle { width: 36px; height: 36px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-size: 1.1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: background 0.15s; }
 .theme-toggle:hover { background: var(--surface); }
