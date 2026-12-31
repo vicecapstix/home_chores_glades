@@ -105,7 +105,7 @@ describe('prevLastDone shifts with lastDone (#504)', () => {
     const pause = { since: MON, until: '2026-05-20', by: 'Al' };
     const endMs = MON + 10 * DAY;
     const p = computeResumePatch(pause, state.tasks, state.members, endMs);
-    const dLast = p['tasks/t1/lastDone'] - (MON - DAY);
-    expect(p['tasks/t1/prevLastDone'] - (MON - 6 * DAY)).toBe(Math.min(dLast, endMs - (MON - 6 * DAY)));
+    // 10 days of pause + 2 days of away before the pause began (union), uncapped as it ends before the resume
+    expect(p['tasks/t1/prevLastDone'] - (MON - 6 * DAY)).toBe(12 * DAY);
   });
 });
