@@ -82,6 +82,12 @@ describe('high-contrast colours (#444)', () => {
     expect(new Set([hc.accent, hc.warn, hc.soon]).size).toBe(3);
   });
   it('has a visible, thick focus ring', () => {
-    expect(css).toMatch(/\[data-theme="contrast"\] :focus-visible\s*\{[^}]*outline:\s*3px solid #000/);
+    expect(css).toMatch(/\[data-theme="contrast"\] :focus-visible\s*\{[^}]*outline:\s*3px solid #000 !important/);
+  });
+  it('keeps the progress track light and text/icons at full opacity (7:1)', () => {
+    expect(css).toMatch(/\[data-theme="contrast"\] \.progress-bar\s*\{[^}]*background:\s*#CCCCCC/);
+    expect(ratio(hc.accent, '#CCCCCC')).toBeGreaterThanOrEqual(7);
+    expect(css).toMatch(/\[data-theme="contrast"\] \.task-card\.done[^{]*\{[^}]*opacity:\s*1 !important/);
+    expect(css).toMatch(/\[data-theme="contrast"\] \.swap-btn[^{]*\{[^}]*opacity:\s*1 !important/);
   });
 });
