@@ -8,17 +8,18 @@ vi.mock('../src/firebase.js', () => ({
   takeCheckPending: vi.fn(), adjustMemberPoints: vi.fn().mockResolvedValue({ ok: true }),
   appendHistory: vi.fn().mockResolvedValue({ ok: true }), removeHistoryEntry: vi.fn().mockResolvedValue({ removed: false }),
 }));
-vi.mock('../src/ui.js', () => ({ showToast: vi.fn() }));
+vi.mock('../src/ui.js', async orig => ({ ...(await orig()), showToast: vi.fn() }));
 vi.mock('../src/undo.js', () => ({ pushUndo: vi.fn() }));
 vi.mock('../src/notifications.js', () => ({ runToCheckNotify: vi.fn() }));
 vi.mock('../src/auth.js', () => ({ isAdmin: () => true }));
 vi.mock('../src/config.js', async orig => {
   const m = await orig(); return { ...m, get READONLY() { return globalThis.__RO === true; } };
 });
-import { patchTask } from '../src/firebase.js';
+import { patchTask, patchPaths } from '../src/firebase.js';
 import { askHelp, clearHelp, helpRequests, canAskHelp } from '../src/help.js';
 import { toCheckHTML, updateToCheckBadge, refreshToCheck } from '../src/tocheck.js';
-import { toggleTask, checkTaskResets } from '../src/tasks.js';
+import { toggleTask, checkTaskResets, saveTask, duplicateTask } from '../src/tasks.js';
+import { cardHTML, initRender } from '../src/render.js';
 
 const adm = () => true, notAdm = () => false;
 const NOW = new Date('2026-05-12T09:00:00').getTime();
@@ -102,5 +103,41 @@ describe('Need help (#501)', () => {
     expect(helpRequests()).toHaveLength(0);
     state.tasks.a.person = 'Al'; state.tasks.a.done = true;
     expect(helpRequests()).toHaveLength(0);
+  });
+});
+
+describe('Need help (#501) - editor, Copy and card gaps', () => {
+  const editCard = person => {
+    document.body.innerHTML = '<div id="toast"></div><div id="tc-a"><input class="edit-name" value="Top shelf"><select class="edit-freq"><option value="daily" selected></option></select>' +
+      '<div class="edit-days"></div><input class="edit-interval"><input class="edit-duedate"><input class="edit-duetime"><select class="edit-diff"><option value="easy" selected></option></select>' +
+      '<select class="edit-cat"><option value="" selected></option></select><select class="edit-person"><option value="' + person + '" selected></option></select><textarea class="edit-notes"></textarea></div>';
+  };
+  it('saving with a new assignee clears helpAsked in the same multi-path write; the same assignee leaves it', async () => {
+    state.tasks.a.helpAsked = { by: 'Al', at: 1 };
+    editCard('Al'); await saveTask('a', adm);
+    expect(patchPaths.mock.calls[0][0]).not.toHaveProperty('tasks/a/helpAsked');
+    expect(state.tasks.a.helpAsked).toBeTruthy();
+    editCard('Bo'); await saveTask('a', adm);
+    expect(patchPaths.mock.calls[1][0]['tasks/a/helpAsked']).toBeNull();
+    expect(state.tasks.a.helpAsked).toBeUndefined();
+  });
+  it('Copy does not carry an open help request onto the new chore', async () => {
+    state.tasks.a.helpAsked = { by: 'Al', at: 1 };
+    await duplicateTask('a', adm);
+    const copy = Object.values(state.tasks).find(t => t.name === 'Top shelf <b> (copy)');
+    expect(copy).toBeTruthy();
+    expect(copy).not.toHaveProperty('helpAsked');
+    expect(state.tasks.a.helpAsked).toBeTruthy();
+  });
+  it('card: 🙋 tag when a request is open; the ask button only for the owner and never on the TV', () => {
+    initRender(() => false, () => 'Al');
+    state.tasks.a.helpAsked = { by: 'Al', at: 1 };
+    expect(cardHTML(state.tasks.a)).toContain('tag-help');
+    expect(cardHTML(state.tasks.a)).not.toContain('window.askHelp');
+    expect(cardHTML(state.tasks.b)).toContain("window.askHelp('b')");
+    expect(cardHTML(state.tasks.c)).not.toContain('window.askHelp');
+    globalThis.__RO = true;
+    expect(cardHTML(state.tasks.b)).not.toContain('window.askHelp');
+    expect(cardHTML(state.tasks.a)).toContain('tag-help');
   });
 });

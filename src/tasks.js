@@ -530,7 +530,7 @@ export async function deleteTask(id, isAdminFn) {
 
 // Admin "Copy" (#405): same settings, fresh state. Not done, no history/check links, subtasks reset.
 const COPY_DROP = ['id', 'done', 'lastDone', 'lastDoneBy', 'lastDonePoints', 'lastDoneBadges', 'lastDoneAt', 'lastDoneWeek', 'prevLastDone',
-  'prevStreak', 'prevStreakDate', 'prevFreezes', 'skippedAt', 'checkPending', 'checkNote', 'subtasks', 'order', 'name'];
+  'prevStreak', 'prevStreakDate', 'prevFreezes', 'skippedAt', 'checkPending', 'checkNote', 'helpAsked', 'subtasks', 'order', 'name'];
 export async function duplicateTask(id, isAdminFn) {
   if (READONLY || !isAdminFn()) return;
   const t = state.tasks[id];
