@@ -30,8 +30,9 @@ export function computeReturnPatch(member, tasks, endMs, today = localDateStr(ne
     patch[base + 'lastStreakDate'] = shifted > today ? today : shifted;
   }
   Object.values(tasks || {}).forEach(t => {
-    if (t.person !== member.name || t.freq === 'once' || !t.lastDone || t.lastDone >= since) return;
-    patch['tasks/' + t.id + '/lastDone'] = Math.min(t.lastDone + dur, endMs);
+    if (t.person !== member.name || t.freq === 'once') return;
+    if (t.lastDone && t.lastDone < since) patch['tasks/' + t.id + '/lastDone'] = Math.min(t.lastDone + dur, endMs);
+    if (t.prevLastDone > 0 && t.prevLastDone < since) patch['tasks/' + t.id + '/prevLastDone'] = Math.min(t.prevLastDone + dur, endMs); // #504
   });
   return patch;
 }
