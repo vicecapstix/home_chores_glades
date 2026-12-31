@@ -7,6 +7,7 @@ import { esc, jsq, avatarPrefix, taskPoints } from './utils.js';
 import { tickExtras } from './tasks.js';
 import { runToCheckNotify } from './notifications.js';
 import { cleanNote } from './ticknote.js';
+import { helpRequests } from './help.js';
 
 let adminFn = () => false;
 
@@ -21,10 +22,22 @@ function whenLabel(ts) {
   return ts ? new Date(ts).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '';
 }
 
-export function toCheckHTML(tasks = state.tasks) {
-  const list = waitingChecks(tasks);
-  if (!list.length) return '<div class="empty">Nothing is waiting for a check.</div>';
+// #501: members asking for help, with an OK button that clears the request (admin only, window.clearHelp).
+function helpHTML(tasks) {
+  const list = helpRequests(tasks);
+  if (!list.length) return '';
   return '<ul class="tc-list">' + list.map(t => {
+    const h = t.helpAsked, nm = esc(t.name);
+    return '<li class="tc-row"><div class="tc-info"><span class="tc-name">🙋 ' + nm + '</span>' +
+      '<span class="tc-meta">' + esc(avatarPrefix(state.members[h.by]) + h.by) + ' · ' + esc(whenLabel(h.at)) + ' · needs help</span></div>' +
+      '<div class="tc-actions"><button class="btn-sm" aria-label="OK, helped with ' + nm + '" onclick="window.clearHelp(\'' + jsq(t.id) + '\')">OK</button></div></li>';
+  }).join('') + '</ul>';
+}
+
+export function toCheckHTML(tasks = state.tasks) {
+  const list = waitingChecks(tasks), help = helpHTML(tasks);
+  if (!list.length) return help || '<div class="empty">Nothing is waiting for a check.</div>';
+  return help + '<ul class="tc-list">' + list.map(t => {
     const p = t.checkPending;
     const x = tickExtras(t, p.at || Date.now(), p);
     const pts = taskPoints(t) * x.mult + x.bonus;
@@ -48,7 +61,7 @@ function renderToCheck() {
 export function updateToCheckBadge() {
   const b = document.getElementById('btn-tocheck');
   if (!b) return 0;
-  const n = !READONLY && adminFn() ? waitingChecks().length : 0;
+  const n = !READONLY && adminFn() ? waitingChecks().length + helpRequests().length : 0;
   const c = document.getElementById('tocheck-count');
   if (c) c.textContent = String(n);
   b.setAttribute('aria-label', 'To check (' + n + ')');
@@ -62,7 +75,8 @@ export function refreshToCheck(isAdminFn) {
   const n = updateToCheckBadge();
   const m = document.getElementById('tocheck-modal');
   if (m && !m.classList.contains('hidden')) renderToCheck();
-  if (n) runToCheckNotify(n);
+  const w = n ? waitingChecks().length : 0; // the daily notification counts parent checks only
+  if (w) runToCheckNotify(w);
 }
 
 export function openToCheck(isAdminFn) {

@@ -59,6 +59,7 @@ src/
   week.js          — "This week" planner modal with ‹ › to look at next week (projected, display only)
   weekics.js       — "Download calendar (.ics)" for the This week planner: built in the browser, no network, no writes
   syncchip.js      — header chip '⏳ N' while task writes are unsynced + Retry all (in-memory pending.js counts, hidden on the TV, no Firebase) (#498)
+  help.js          — member 🙋 Need help on a chore (tasks/<id>/helpAsked {by, at}), admin OK in the To check list; cleared on tick/reset/reassign (#501)
   tocheck.js       — admin "To check" list + header count for parent checks; daily local notification (#239)
   redemptions.js   — reward requests: request, approve/deny, refund
   claims.js        — extra job claims: member logs an unlisted job, admin approves points (state/claims)
@@ -267,6 +268,7 @@ Every piece of user-supplied data injected into `innerHTML` or an `onclick` stri
   notes,         // string, max 300 chars
   needsCheck,    // true when a parent must check the job before points are given (omitted otherwise)
   checkPending,  // { by, at, note? } while a member's tick waits for a parent check (no points yet)
+  helpAsked,     // { by, at } while a member has asked a parent for help (one per chore); cleared on tick, reset or reassign; admin OK clears it (src/help.js, omitted when unset)
   checkNote,     // optional reason (<=100 chars) from "Not yet"; cleared on the next tick
   difficulty,    // 'easy'|'medium'|'hard'
   category,      // one of CATEGORIES or ''

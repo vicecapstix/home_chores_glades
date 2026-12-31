@@ -176,6 +176,7 @@ body[data-readonly] #btn-install, body[data-readonly] #ios-install-hint { displa
 .task-name { flex: 1; font-size: 1rem; color: var(--text); }
 .task-meta { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 .tag { font-size: 0.72rem; font-weight: 500; padding: 3px 10px; border-radius: 20px; white-space: nowrap; }
+.tag-help { background: var(--bg); border: 1px solid var(--border); }
 .tag-freq { background: var(--bg); color: var(--muted); border: 1px solid var(--border); }
 .tag-pts { font-weight: 600; }
 .tag-sync { background: var(--warn-light); color: var(--warn); }

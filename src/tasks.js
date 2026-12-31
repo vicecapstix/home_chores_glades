@@ -41,6 +41,7 @@ export function checkTaskResets() {
         patch['tasks/' + t.id + '/subtasks/' + sid + '/done'] = false;
       });
       if (next) { t.person = next; patch['tasks/' + t.id + '/person'] = next; }
+      if (t.helpAsked) { delete t.helpAsked; patch['tasks/' + t.id + '/helpAsked'] = null; } // #501
     }
   });
   // Only the reset leaves, one guarded transaction per due chore (never a full-state set).
@@ -250,6 +251,7 @@ export async function saveTask(id, isAdminFn) {
   if (wasOff && !state.tasks[id].offUntil && state.tasks[id].freq !== 'once' && !state.tasks[id].done) state.tasks[id].lastDone = initialLastDone(state.tasks[id]); // switched back on here: due today, like switchOnNow (#338)
   const tod = validTimeOfDay(card.querySelector('.edit-timeofday')?.value);
   if (tod) state.tasks[id].timeOfDay = tod; else delete state.tasks[id].timeOfDay;
+  const prevPerson = state.tasks[id].person;
   state.tasks[id].person     = card.querySelector('.edit-person').value;
   state.tasks[id].notes      = card.querySelector('.edit-notes').value.trim();
   if (card.querySelector('.edit-needscheck')?.checked) state.tasks[id].needsCheck = true; else { delete state.tasks[id].needsCheck; delete state.tasks[id].checkPending; }
@@ -264,6 +266,7 @@ export async function saveTask(id, isAdminFn) {
   };
   // Never write checkPending back from the local copy: another device may have just taken it (two parents must not both pay).
   if (!t.needsCheck) paths[p + 'checkPending'] = null;
+  if (t.helpAsked && t.person !== prevPerson) { delete t.helpAsked; paths[p + 'helpAsked'] = null; } // reassigned: the request goes with it (#501)
   try { await patchPaths(paths); } catch (err) { showToast('Save failed: ' + (err.code || err.message)); }
 }
 
@@ -422,6 +425,7 @@ async function applyToggle(id, t, awardee, nowTs, isAdminFn, checkedBy, pending)
   const tickWeek = getWeekStart(new Date(nowTs));
   // Check remembers the previous lastDone (and streak) so uncheck can restore them (#32).
   const taskUpdate = { done, lastDone: done ? nowTs : (typeof t.prevLastDone === 'number' ? t.prevLastDone : t.lastDone) };
+  if (done && t.helpAsked) taskUpdate.helpAsked = null; // ticked: no more help needed (#501)
   if (done) { taskUpdate.prevLastDone = t.lastDone || 0; taskUpdate.lastDoneAt = nowTs; taskUpdate.checkPending = null; taskUpdate.checkNote = null; } // lastDoneAt: tick time, never shifted by pause/away (#389)
   else { taskUpdate.prevLastDone = null; taskUpdate.lastDoneAt = null; }
   if (done && awardee) {

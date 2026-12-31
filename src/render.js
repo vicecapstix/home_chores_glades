@@ -16,6 +16,7 @@ import { awayText, esc, num, jsq, taskPoints, avatarPrefix, validTime, dueStatus
 import { pColor } from './ui.js';
 import { renderSwaps, canOfferSwap } from './swaps.js';
 import { renderNudges, canNudge } from './nudges.js';
+import { helpOpen, canAskHelp } from './help.js';
 import { syncTagHTML } from './pending.js';
 import { refreshToCheck } from './tocheck.js';
 
@@ -469,6 +470,7 @@ export function cardHTML(t) {
   const timeTag = validTime(t.dueTime) ? '<span class="tag tag-freq">⏰ ' + esc(t.dueTime) + '</span>' : '';
   const offTag = isOffNow(t) ? '<span class="tag tag-freq">💤 Off until ' + esc(parseLocalDate(t.offUntil).toLocaleDateString([], { day: 'numeric', month: 'short' })) + '</span>' : '';
   const todTag = timeOfDayLabel(t.timeOfDay) ? '<span class="tag tag-freq">🕒 ' + esc(timeOfDayLabel(t.timeOfDay)) + '</span>' : '';
+  const helpTag = helpOpen(t) ? '<span class="tag tag-help" title="Asked for help">🙋</span>' : '';
   const checkTag = t.needsCheck ? '<span class="tag tag-freq">✓ Parent check</span>' : '';
   const approveBtns = waiting && !READONLY && !selectMode && _isAdmin()
     ? '<div class="check-actions"><span>' + esc(t.checkPending.by) + ' is waiting</span>' +
@@ -528,7 +530,7 @@ export function cardHTML(t) {
         '<span class="task-name">' + esc(iconPrefix(t)) + esc(t.name) + subsBadge + '</span>' +
         notesLine + sentBack +
       '</div>' +
-      '<div class="task-meta">' + dueTag + diffTag + ptsTag + minTag + freqTag + streakTag(t) + timeTag + todTag + offTag + rotationTag(t, getMembers()) + syncTagHTML(t.id) + checkTag + catTag + personTag + '</div>' +
+      '<div class="task-meta">' + dueTag + diffTag + ptsTag + minTag + freqTag + streakTag(t) + timeTag + todTag + offTag + rotationTag(t, getMembers()) + syncTagHTML(t.id) + helpTag + checkTag + catTag + personTag + '</div>' +
       chevronBtn +
       // In select mode a card tap only toggles selection: no per-card action buttons (#167)
       (selectMode ? '' :
@@ -540,6 +542,7 @@ export function cardHTML(t) {
         ? '<button class="edit-btn skip-btn" aria-label="Skip ' + esc(t.name) + ' this time" title="Skip this time" onclick="event.stopPropagation();window.skipTask(\'' + jsq(t.id) + '\')">⏭</button>'
         : '') +
       (canNudge(t, _isAdmin()) ? '<button class="swap-btn" aria-label="Nudge ' + esc(t.person) + ' about ' + esc(t.name) + '" title="Nudge" onclick="event.stopPropagation();window.nudgeTask(\'' + jsq(t.id) + '\')">🔔</button>' : '') +
+      (canAskHelp(t, _currentMember()) ? '<button class="swap-btn" aria-label="Ask a parent for help with ' + esc(t.name) + '" title="Need help" onclick="event.stopPropagation();window.askHelp(\'' + jsq(t.id) + '\')">🙋</button>' : '') +
       (canOfferSwap(t, _currentMember()) ? '<button class="swap-btn" aria-label="Offer ' + esc(t.name) + ' to a sibling" title="Offer swap" onclick="event.stopPropagation();window.openSwap(\'' + jsq(t.id) + '\')">🔄</button>' : '') +
       '<button class="edit-btn" onclick="window.editTask(\'' + jsq(t.id) + '\')" title="Edit">✎</button>' +
       '<button class="del" onclick="window.deleteTask(\'' + jsq(t.id) + '\')" title="Remove">×</button>'
