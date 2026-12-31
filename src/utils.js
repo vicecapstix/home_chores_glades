@@ -257,6 +257,20 @@ export function nextStreak(m, nowTs, paused = false, pauseSince = _pausedSince) 
   return { streak, freezes };
 }
 
+// #505: a parent approves a tick that is older than the member's last streak day. When that tick day is the day
+// before the current run began, the run is extended by the tick plus the consecutive completion days before it.
+export function lateApprovalStreak(m, tickTs, history = []) {
+  const old = m.streak || 0, last = m.lastStreakDate;
+  if (!last || old < 1) return old;
+  const [y, mo, d] = last.split('-').map(Number);
+  const start = new Date(y, mo - 1, d - (old - 1)), tickDay = localDateStr(new Date(tickTs));
+  if (tickDay !== localDateStr(new Date(start.getFullYear(), start.getMonth(), start.getDate() - 1))) return old;
+  const days = new Set((history || []).filter(h => !h.type && h.person === m.name).map(h => localDateStr(new Date(h.completedAt))));
+  let n = 0, back = 1;
+  while (days.has(dayOffset(tickTs, -back))) { n++; back++; }
+  return old + 1 + n;
+}
+
 // Streak to display: stored streak only if the last completion was today or
 // yesterday (local), or two days ago with a freeze held. Display-only; never written back.
 export function currentStreak(m, now = Date.now()) {

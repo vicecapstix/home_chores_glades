@@ -8,7 +8,7 @@ import { dropRetry } from './pending.js';
 import { isDisconnected } from './connection.js';
 import { activeMultiplier, DOUBLE_MULTS } from './doublepoints.js';
 import { bonusFor, MAX_BONUS } from './bonuschore.js';
-import { esc, jsq, validTime, validInterval, validMonthDay, INTERVAL_MIN, INTERVAL_MAX, freqDays, cycleDays, daysSince, dueStatus, taskPoints, getWeekStart, localDateStr, prevScheduledStart, monthDayLabel, validEveryWeeks, isStaleDoneOnce, initialLastDone, CHORE_ICONS, TIMES_OF_DAY, todRank, validTimeOfDay, isOffNow, validDateStr, nextRotationPerson, awayNames, DAY_NAMES, nextStreak, isPausedNow, freezeCount, validPoints, POINTS_MIN, POINTS_MAX, validMinutes, MINUTES_MIN, MINUTES_MAX } from './utils.js';
+import { esc, jsq, validTime, validInterval, validMonthDay, INTERVAL_MIN, INTERVAL_MAX, freqDays, cycleDays, daysSince, dueStatus, taskPoints, getWeekStart, localDateStr, prevScheduledStart, monthDayLabel, validEveryWeeks, isStaleDoneOnce, initialLastDone, CHORE_ICONS, TIMES_OF_DAY, todRank, validTimeOfDay, isOffNow, validDateStr, nextRotationPerson, awayNames, DAY_NAMES, nextStreak, lateApprovalStreak, isPausedNow, freezeCount, validPoints, POINTS_MIN, POINTS_MAX, validMinutes, MINUTES_MIN, MINUTES_MAX } from './utils.js';
 import { offerTickNote, cleanNote } from './ticknote.js';
 
 // Re-export for other modules
@@ -291,6 +291,11 @@ async function undoCompletionRecords(id, t, c) {
   const otherSameDay = rest.some(h => !h.type && h.person === c.by && localDateStr(new Date(h.completedAt)) === day);
   // A pause/away resume shifts lastStreakDate forward (#389): later than this day with no later completion is still this tick's streak.
   const laterDone = rest.some(h => !h.type && h.person === c.by && h.completedAt > c.at);
+  // A late approval that bridged a gap (#505) raised the streak while lastStreakDate stayed on the newer day: restore the snapshot.
+  if (c.prevStreakDate > day && m.lastStreakDate === c.prevStreakDate && m.streak !== c.prevStreak) {
+    try { await patchMember(c.by, { streak: c.prevStreak || 0, freezes: c.prevFreezes || 0 }); return c.prevStreak || 0; }
+    catch (err) { showToast('Member update failed: ' + (err.code || err.message)); return; }
+  }
   if ((m.lastStreakDate !== day && (m.lastStreakDate < day || laterDone)) || c.prevStreakDate === day) return;
   if (otherSameDay) { // the day's first tick goes: hand its snapshot to the next tick so the last untick restores it (#503)
     const next = rest.filter(h => !h.type && h.person === c.by && localDateStr(new Date(h.completedAt)) === day)
@@ -308,7 +313,8 @@ const asList = v => (Array.isArray(v) ? v : (v ? Object.values(v) : []));
 function completionAward(m, pts, nowTs = Date.now()) {
   const today     = localDateStr(new Date(nowTs)); // the tick time, which for a parent check is when the child ticked
   const lateCheck = !!m.lastStreakDate && m.lastStreakDate > today; // approved after a newer completion: leave the streak alone
-  const { streak: newStreak, freezes } = nextStreak(m, nowTs, isPausedNow(nowTs)); // freeze bridges one missed day (#227)
+  let { streak: newStreak, freezes } = nextStreak(m, nowTs, isPausedNow(nowTs)); // freeze bridges one missed day (#227)
+  if (lateCheck) newStreak = lateApprovalStreak(m, nowTs, state.history); // the late tick may fill the gap before the current run (#505)
   const currentBadges = asList(m.badges);
   const virtualMember = { ...m, points: (m.points || 0) + pts, completedCount: (m.completedCount || 0) + 1, streak: newStreak };
   const newBadgeIds = BADGES.filter(b => !currentBadges.includes(b.id) && b.check(virtualMember)).map(b => b.id);
