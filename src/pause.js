@@ -42,9 +42,12 @@ export function computeResumePatch(pause, tasks, members, endMs, today = localDa
   const patch = { pause: null };
   if (!dur) return patch;
   Object.values(tasks).forEach(t => {
-    if (t.freq === 'once' || !t.lastDone || t.lastDone >= since) return;
+    if (t.freq === 'once') return;
     const shift = shiftFor(members[t.person], since, dur, endMs);
-    if (shift > 0) patch['tasks/' + t.id + '/lastDone'] = Math.min(t.lastDone + shift, endMs);
+    if (shift <= 0) return;
+    if (t.lastDone && t.lastDone < since) patch['tasks/' + t.id + '/lastDone'] = Math.min(t.lastDone + shift, endMs);
+    // #504: untick restores prevLastDone, so it moves on by the pause too
+    if (t.prevLastDone > 0 && t.prevLastDone < since) patch['tasks/' + t.id + '/prevLastDone'] = Math.min(t.prevLastDone + shift, endMs);
   });
   const days = Math.round(dur / DAY);
   const sinceDay = localDateStr(new Date(since));
@@ -79,8 +82,8 @@ function mergeExpiredAway(patch, p, tasks, members, endMs, today) {
     const extra = aEnd - m.awaySince - overlap;
     const away = computeReturnPatch(m, tasks, aEnd, today, overlap);
     Object.keys(away).forEach(k => {
-      const id = (k.match(/^tasks\/(.+)\/lastDone$/) || [])[1];
-      if (id && patch[k] !== undefined) patch[k] = Math.min(tasks[id].lastDone + p.dur + extra, endMs);
+      const m2 = k.match(/^tasks\/(.+)\/(lastDone|prevLastDone)$/), id = m2 && m2[1];
+      if (id && patch[k] !== undefined) patch[k] = Math.min(tasks[id][m2[2]] + p.dur + extra, endMs);
       else if (k.endsWith('/lastStreakDate') && patch[k] !== undefined) {
         const d = parseLocal(away[k]); d.setDate(d.getDate() + p.days);
         const shifted = localDateStr(d); patch[k] = shifted > today ? today : shifted;
