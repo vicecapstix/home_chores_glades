@@ -138,6 +138,7 @@ export async function bulkAssign() {
   selectedIds.forEach(id => {
     const t = state.tasks[id];
     if (!t) return;
+    if (t.helpAsked && t.person !== person) { delete t.helpAsked; paths['tasks/' + id + '/helpAsked'] = null; } // reassigned: the help request goes (#501)
     t.person = person;
     paths['tasks/' + id + '/person'] = person;
     if (t.rotation) {

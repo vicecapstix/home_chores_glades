@@ -4,7 +4,7 @@ import { state } from '../src/state.js';
 vi.mock('../src/firebase.js', () => ({
   patchTask: vi.fn(async (id, f) => { Object.assign(state.tasks[id], f); }),
   patchPaths: vi.fn().mockResolvedValue(undefined), resetTasks: vi.fn().mockResolvedValue(undefined),
-  patchMember: vi.fn(), patchRoot: vi.fn(), writeState: vi.fn(), removeTask: vi.fn(), restoreTask: vi.fn(), patchSubtask: vi.fn(),
+  isLive: vi.fn(() => true), patchMember: vi.fn(), patchRoot: vi.fn(), writeState: vi.fn(), removeTask: vi.fn(), restoreTask: vi.fn(), patchSubtask: vi.fn(),
   takeCheckPending: vi.fn(), adjustMemberPoints: vi.fn().mockResolvedValue({ ok: true }),
   appendHistory: vi.fn().mockResolvedValue({ ok: true }), removeHistoryEntry: vi.fn().mockResolvedValue({ removed: false }),
 }));
@@ -15,11 +15,13 @@ vi.mock('../src/auth.js', () => ({ isAdmin: () => true }));
 vi.mock('../src/config.js', async orig => {
   const m = await orig(); return { ...m, get READONLY() { return globalThis.__RO === true; } };
 });
-import { patchTask, patchPaths } from '../src/firebase.js';
+import { patchTask, patchPaths, isLive } from '../src/firebase.js';
 import { askHelp, clearHelp, helpRequests, canAskHelp } from '../src/help.js';
 import { toCheckHTML, updateToCheckBadge, refreshToCheck } from '../src/tocheck.js';
 import { toggleTask, checkTaskResets, saveTask, duplicateTask } from '../src/tasks.js';
-import { cardHTML, initRender } from '../src/render.js';
+import { cardHTML, initRender, toggleSelectMode, toggleSelect, bulkAssign } from '../src/render.js';
+import { removeMember } from '../src/members.js';
+import { showToast } from '../src/ui.js';
 
 const adm = () => true, notAdm = () => false;
 const NOW = new Date('2026-05-12T09:00:00').getTime();
@@ -139,5 +141,39 @@ describe('Need help (#501) - editor, Copy and card gaps', () => {
     globalThis.__RO = true;
     expect(cardHTML(state.tasks.b)).not.toContain('window.askHelp');
     expect(cardHTML(state.tasks.a)).toContain('tag-help');
+  });
+});
+
+describe('Need help (#501) - offline guard, bulk assign and member removal', () => {
+  it('cached start (isLive false): asking and clearing write nothing, change nothing and toast', async () => {
+    isLive.mockReturnValue(false);
+    expect(await askHelp('a', () => 'Al')).toBe(false);
+    expect(state.tasks.a.helpAsked).toBeUndefined();
+    state.tasks.a.helpAsked = { by: 'Al', at: 1 };
+    expect(await clearHelp('a', adm)).toBe(false);
+    expect(state.tasks.a.helpAsked).toEqual({ by: 'Al', at: 1 });
+    expect(patchTask).not.toHaveBeenCalled();
+    expect(showToast).toHaveBeenCalledWith('Still connecting: try again in a moment');
+    isLive.mockReturnValue(true);
+  });
+  it('bulk reassign nulls helpAsked in the same multi-path write when the person changes', async () => {
+    state.tasks.a.helpAsked = { by: 'Al', at: 1 };
+    document.body.innerHTML = '<select id="bulk-person"><option value="Bo" selected>Bo</option></select><div id="bulk-bar"></div><span id="bulk-count"></span><div id="toast"></div><div id="task-list"></div>';
+    initRender(adm, () => 'Ann');
+    toggleSelectMode(); toggleSelect('a');
+    await bulkAssign();
+    expect(patchPaths.mock.calls[0][0]).toMatchObject({ 'tasks/a/person': 'Bo', 'tasks/a/helpAsked': null });
+    expect(state.tasks.a.helpAsked).toBeUndefined();
+  });
+  it('removing a member clears their open help request in the same write', async () => {
+    vi.stubGlobal('confirm', vi.fn(() => true));
+    state.tasks.a.helpAsked = { by: 'Al', at: 1 };
+    state.tasks.b.helpAsked = { by: 'Al', at: 2 }; // Anyone chore they asked on
+    state.redemptions = {}; state.claims = {};
+    await removeMember('Al', adm, () => 'Ann');
+    const paths = patchPaths.mock.calls[0][0];
+    expect(paths['tasks/a/helpAsked']).toBeNull();
+    expect(paths['tasks/b/helpAsked']).toBeNull();
+    expect(helpRequests()).toHaveLength(0);
   });
 });

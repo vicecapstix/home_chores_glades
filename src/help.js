@@ -1,6 +1,6 @@
 import { state } from './state.js';
 import { READONLY } from './config.js';
-import { patchTask } from './firebase.js';
+import { patchTask, isLive } from './firebase.js';
 import { showToast } from './ui.js';
 
 // Member "Need help" (#501): tasks/<id>/helpAsked = { by, at } (one per chore, so data stays bounded).
@@ -22,6 +22,8 @@ export async function askHelp(id, currentMemberFn) {
   if (READONLY) return false;
   const t = state.tasks?.[id], me = currentMemberFn();
   if (!canAskHelp(t, me) || !state.members?.[me] || busy.has(id)) return false;
+  // While the cached copy shows, patchTask drops the write silently: say so instead of a false success (#216).
+  if (!isLive()) { showToast('Still connecting: try again in a moment'); return false; }
   busy.add(id);
   const helpAsked = { by: me, at: Date.now() };
   try { await patchTask(id, { helpAsked }); }
@@ -36,6 +38,7 @@ export async function clearHelp(id, isAdminFn) {
   if (READONLY || !isAdminFn()) return false;
   const t = state.tasks?.[id];
   if (!t || !t.helpAsked || busy.has(id)) return false;
+  if (!isLive()) { showToast('Still connecting: try again in a moment'); return false; }
   busy.add(id);
   try { await patchTask(id, { helpAsked: null }); }
   catch (err) { showToast('Update failed: ' + (err.code || err.message)); return false; }
