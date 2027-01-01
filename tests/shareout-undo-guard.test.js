@@ -40,9 +40,8 @@ describe('Share out undo only reverts what it set (#506)', () => {
   });
   it('a chore deleted meanwhile is not recreated, and a reassigned one is left alone', async () => {
     const undo = await shared();
-    const p1 = state.tasks.t1.person;
     delete state.tasks.t1; // deleted on another device
-    state.tasks.t2.person = p1 === 'Bo' ? 'Al' : 'Bo'; // reassigned by a parent
+    state.tasks.t2.person = 'Cy'; // reassigned by a parent to someone share out did not pick
     await undo();
     expect(patchPaths).toHaveBeenCalledTimes(1);
     expect(patchPaths.mock.calls[0][0]).toEqual({ 'tasks/t3/person': '' });
