@@ -58,6 +58,7 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 2px solid
 /* MEMBER SELECTOR */
 .pin-member-chip { padding: 8px 20px; border-radius: 20px; border: none; font-size: 0.9rem; font-family: 'DM Sans', sans-serif; font-weight: 500; cursor: pointer; transition: opacity 0.15s; }
 .pin-member-chip:hover { opacity: 0.82; }
+.chip-pts { opacity: 0.55; font-size: 0.75em; }
 .chip-role { cursor: pointer; opacity: 0.5; font-size: 0.85rem; line-height: 1; }
 .chip-role:hover { opacity: 1; }
 
@@ -471,7 +472,10 @@ body[data-role="admin"] #btn-admin { display: flex; }
 [data-theme="contrast"] .tag { border: 1px solid currentColor; }
 [data-theme="contrast"] .progress-bar { background: #CCCCCC; } /* the track was --border (black), hiding the dark fill */
 [data-theme="contrast"] .task-card.done, [data-theme="contrast"] .del, [data-theme="contrast"] .edit-btn, [data-theme="contrast"] .swap-btn,
-[data-theme="contrast"] .chip-role, [data-theme="contrast"] .chip-del, [data-theme="contrast"] .subtask-del { opacity: 1 !important; } /* faded text and icons fail 7:1 (done cards keep the strikethrough) */
+[data-theme="contrast"] .chip-role, [data-theme="contrast"] .chip-del, [data-theme="contrast"] .subtask-del,
+[data-theme="contrast"] .chip-pts, [data-theme="contrast"] .reward-limit, [data-theme="contrast"] .rot-label { opacity: 1 !important; }
+[data-theme="contrast"] .reward-status.approved { color: var(--accent); }
+[data-theme="contrast"] .day-chip input:focus-visible + span { outline: 3px solid #000 !important; outline-offset: 2px; } /* the input is visually hidden, so ring the visible span */ /* faded text and icons fail 7:1 (done cards keep the strikethrough) */
 
 /* THEME TOGGLE BUTTON */
 .theme-toggle { width: 36px; height: 36px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-size: 1.1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: background 0.15s; }

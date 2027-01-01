@@ -90,4 +90,12 @@ describe('high-contrast colours (#444)', () => {
     expect(css).toMatch(/\[data-theme="contrast"\] \.task-card\.done[^{]*\{[^}]*opacity:\s*1 !important/);
     expect(css).toMatch(/\[data-theme="contrast"\] \.swap-btn[^{]*\{[^}]*opacity:\s*1 !important/);
   });
+  it('resets the remaining faded text and rings the weekday chip (#444 review)', () => {
+    expect(css).toMatch(/\[data-theme="contrast"\] \.chip-pts[^{]*\{[^}]*opacity:\s*1 !important/);
+    expect(css).toMatch(/\[data-theme="contrast"\] \.reward-limit[^{]*\{[^}]*opacity:\s*1 !important/);
+    expect(css).toMatch(/\[data-theme="contrast"\] \.rot-label[^{]*\{[^}]*opacity:\s*1 !important/);
+    expect(css).toMatch(/\[data-theme="contrast"\] \.reward-status\.approved\s*\{[^}]*color:\s*var\(--accent\)/);
+    expect(css).toMatch(/\[data-theme="contrast"\] \.day-chip input:focus-visible \+ span\s*\{[^}]*outline:\s*3px solid #000 !important/);
+    expect(readFileSync('src/render.js', 'utf8')).not.toMatch(/style="opacity:0\.55/);
+  });
 });
