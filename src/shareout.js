@@ -45,13 +45,19 @@ export async function confirmShareOut(isAdminFn) {
   const todo = _plan.filter(p => state.tasks[p.id] && !state.tasks[p.id].person && !state.tasks[p.id].done && state.members[p.member]);
   closeModal('shareout-modal');
   if (!todo.length) { showToast('Nothing to share out'); return false; }
-  const set = {}, back = {};
-  todo.forEach(p => { set['tasks/' + p.id + '/person'] = p.member; back['tasks/' + p.id + '/person'] = ''; });
+  const set = {};
+  todo.forEach(p => { set['tasks/' + p.id + '/person'] = p.member; });
   try {
     await patchPaths(set);
     pushUndo({
       label: todo.length + (todo.length === 1 ? ' chore' : ' chores'), verb: 'Shared out',
-      undo: async () => { await patchPaths(back); },
+      undo: async () => {
+        // Only chores that still exist and still belong to who share out picked: a deleted one would be recreated as a ghost, a reassigned one wiped (#506).
+        const back = {};
+        todo.forEach(p => { if (state.tasks[p.id] && state.tasks[p.id].person === p.member) back['tasks/' + p.id + '/person'] = ''; });
+        if (!Object.keys(back).length) throw new Error('the chores have changed');
+        await patchPaths(back);
+      },
     });
     return true;
   } catch (err) {
