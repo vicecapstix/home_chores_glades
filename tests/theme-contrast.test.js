@@ -88,7 +88,7 @@ describe('high-contrast colours (#444)', () => {
     for (const track of ['progress-bar', 'prog-bar', 'goal-track']) {
       expect(css).toMatch(new RegExp('\\[data-theme="contrast"\\] \\.' + track + '[^{]*\\{[^}]*background:\\s*#CCCCCC'));
     }
-    expect(ratio(hc.warn, '#CCCCCC')).toBeGreaterThanOrEqual(7);
+    expect(ratio(hc.warn, '#CCCCCC')).toBeGreaterThanOrEqual(3); // bar fill vs track: graphics need 3:1
     expect(ratio(hc.accent, '#CCCCCC')).toBeGreaterThanOrEqual(7);
     expect(css).toMatch(/\[data-theme="contrast"\] \.task-card\.done[^{]*\{[^}]*opacity:\s*1 !important/);
     expect(css).toMatch(/\[data-theme="contrast"\] \.swap-btn[^{]*\{[^}]*opacity:\s*1 !important/);
