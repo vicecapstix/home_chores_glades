@@ -73,7 +73,7 @@ src/
   seasonal.js      — chore "Switch off until" (task.offUntil): checkOffExpiry switches it back on
   away.js          — per-member away mode (members/<name>/awayUntil), expiry + return patch
   restore.js       — admin restore from JSON backup (validate, caps, keeps PINs)
-  theme.js         — Auto/Light/Dark theme setting (follows prefers-color-scheme)
+  theme.js         — Auto/Light/Dark/High contrast theme setting (follows prefers-color-scheme; ?theme=contrast)
   textsize.js      — Normal/Large/Extra large text size (html.ts-* class), device-local; ?text=large on the TV
   teamgoal.js      — family weekly points goal (state/teamGoal), bar + admin form
   birthday.js      — member birthday (members/<name>/birthday 'MM-DD'): admin field in the Admin Panel, '🎂 Happy birthday' banner on that local date (display only)

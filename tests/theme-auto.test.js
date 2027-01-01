@@ -25,16 +25,18 @@ beforeEach(() => {
 });
 
 describe('theme setting (#179)', () => {
-  it('cycles Auto -> Light -> Dark -> Auto', () => {
+  it('cycles Auto -> Light -> Dark -> High contrast -> Auto', () => {
     expect(nextThemeSetting('auto')).toBe('light');
     expect(nextThemeSetting('light')).toBe('dark');
-    expect(nextThemeSetting('dark')).toBe('auto');
+    expect(nextThemeSetting('dark')).toBe('contrast');
+    expect(nextThemeSetting('contrast')).toBe('auto');
   });
   it('defaults to Auto and persists each step', () => {
     expect(getThemeSetting()).toBe('auto');
     expect(cycleTheme().setting).toBe('light');
     expect(localStorage.getItem('fc_theme')).toBe('light');
     expect(cycleTheme().setting).toBe('dark');
+    expect(cycleTheme().setting).toBe('contrast');
     expect(cycleTheme().setting).toBe('auto');
     expect(localStorage.getItem('fc_theme')).toBe('auto');
   });

@@ -236,7 +236,7 @@ function _renderMembers() {
     }).join('');
     return '<span class="chip" data-member="' + esc(m) + '" style="background:' + c.bg + ';color:' + c.text + ';">' +
       esc(avatarPrefix(mem)) + esc(m) +
-      ' <span style="opacity:0.55;font-size:0.75em">' + num(mem.points) + '</span>' +
+      ' <span class="chip-pts">' + num(mem.points) + '</span>' +
       (streak >= 2 ? ' 🔥' + streak + freezeTag(mem) : '') +
       (awayText(mem) ? ' <span class="chip-away">' + esc(awayText(mem)) + '</span>' : '') +
       (badgeIcons ? ' ' + badgeIcons : '') +
