@@ -58,6 +58,7 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 2px solid
 /* MEMBER SELECTOR */
 .pin-member-chip { padding: 8px 20px; border-radius: 20px; border: none; font-size: 0.9rem; font-family: 'DM Sans', sans-serif; font-weight: 500; cursor: pointer; transition: opacity 0.15s; }
 .pin-member-chip:hover { opacity: 0.82; }
+.chip-pts { opacity: 0.55; font-size: 0.75em; }
 .chip-role { cursor: pointer; opacity: 0.5; font-size: 0.85rem; line-height: 1; }
 .chip-role:hover { opacity: 1; }
 
@@ -176,6 +177,7 @@ body[data-readonly] #btn-install, body[data-readonly] #ios-install-hint { displa
 .task-name { flex: 1; font-size: 1rem; color: var(--text); }
 .task-meta { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 .tag { font-size: 0.72rem; font-weight: 500; padding: 3px 10px; border-radius: 20px; white-space: nowrap; }
+.tag-help { background: var(--bg); border: 1px solid var(--border); }
 .tag-freq { background: var(--bg); color: var(--muted); border: 1px solid var(--border); }
 .tag-pts { font-weight: 600; }
 .tag-sync { background: var(--warn-light); color: var(--warn); }
@@ -450,6 +452,32 @@ body[data-role="admin"] #btn-admin { display: flex; }
   --soon-light: #3D2A00;
   --accent-fg: #7BD3A0; /* readable green on --accent-light in dark mode */
 }
+
+/* HIGH CONTRAST (#444): white page, black text, dark status colours (all text pairs >= 7:1), solid borders, thick focus rings */
+[data-theme="contrast"] {
+  --bg: #FFFFFF;
+  --surface: #FFFFFF;
+  --text: #000000;
+  --muted: #333333;
+  --border: #000000;
+  --accent: #00401F;
+  --accent-light: #DDF3E6;
+  --accent-fg: #00401F;
+  --warn: #8A0000;
+  --warn-light: #FFE3DE;
+  --soon: #5C3A00;
+  --soon-light: #FFF0B8;
+  --done: #000000;
+}
+[data-theme="contrast"] :focus-visible { outline: 3px solid #000 !important; outline-offset: 2px; box-shadow: 0 0 0 5px #FFFFFF; } /* !important: beats the per-field :focus { outline:none } rules */
+[data-theme="contrast"] .tag { border: 1px solid currentColor; }
+[data-theme="contrast"] .progress-bar, [data-theme="contrast"] .prog-bar, [data-theme="contrast"] .goal-track { background: #CCCCCC; } /* the track was --border (black), hiding the dark fill */
+/* faded text and icons fail 7:1 (done cards keep the strikethrough) */
+[data-theme="contrast"] .task-card.done, [data-theme="contrast"] .del, [data-theme="contrast"] .edit-btn, [data-theme="contrast"] .swap-btn,
+[data-theme="contrast"] .chip-role, [data-theme="contrast"] .chip-del, [data-theme="contrast"] .subtask-del,
+[data-theme="contrast"] .chip-pts, [data-theme="contrast"] .reward-limit, [data-theme="contrast"] .rot-label { opacity: 1 !important; }
+[data-theme="contrast"] .reward-status.approved { color: var(--accent); }
+[data-theme="contrast"] .day-chip input:focus-visible + span { outline: 3px solid #000 !important; outline-offset: 2px; } /* the input is visually hidden, so ring the visible span */
 
 /* THEME TOGGLE BUTTON */
 .theme-toggle { width: 36px; height: 36px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-size: 1.1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: background 0.15s; }
