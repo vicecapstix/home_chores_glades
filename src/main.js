@@ -109,6 +109,7 @@ import { submitClaim, decideClaim } from './claims.js';
 import { suggestIdea, dismissIdea } from './rewardideas.js';
 import { acceptSwap, declineSwap, openSwapPicker, submitSwapPicker } from './swaps.js';
 import { sendNudge, dismissNudge } from './nudges.js';
+import { askHelp, clearHelp } from './help.js';
 import { rewardsHTML, openRewards, saveReward, editReward, addFromIdea, deleteReward, cancelRewardEdit, refreshRewards, setGoalFor, pickGoalTarget } from './rewards.js';
 registerServiceWorker().then(reg => watchForUpdates({ // new version (#312): TV reloads itself when idle, phones get a banner
   reg,
@@ -481,6 +482,8 @@ window.acceptSwap = id => acceptSwap(id, _currentMember);
 window.declineSwap = id => declineSwap(id, _currentMember);
 window.nudgeTask = id => sendNudge(id, _isAdmin, _currentMember);
 window.dismissNudge = id => dismissNudge(id, _currentMember);
+window.askHelp = id => askHelp(id, _currentMember);
+window.clearHelp = id => clearHelp(id, _isAdmin);
 window.openToCheck = () => openToCheck(_isAdmin);
 
 // Rewards catalog (everyone can browse; admin-only edits are guarded in rewards.js)

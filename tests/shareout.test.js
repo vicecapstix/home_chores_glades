@@ -93,6 +93,7 @@ describe('open and confirm (#475)', () => {
   it('undo restores every chore to Anyone in one update', async () => {
     openShareOut(admin);
     await confirmShareOut(admin);
+    for (const [path, v] of Object.entries(patchPaths.mock.calls[0][0])) state.tasks[path.split('/')[1]].person = v; // the snapshot echo (the mock does not do it)
     await pushUndo.mock.calls[0][0].undo();
     expect(patchPaths).toHaveBeenLastCalledWith({ 'tasks/t1/person': '', 'tasks/t2/person': '', 'tasks/t3/person': '', 'tasks/t4/person': '' });
   });
