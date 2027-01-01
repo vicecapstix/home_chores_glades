@@ -471,12 +471,13 @@ body[data-role="admin"] #btn-admin { display: flex; }
 }
 [data-theme="contrast"] :focus-visible { outline: 3px solid #000 !important; outline-offset: 2px; box-shadow: 0 0 0 5px #FFFFFF; } /* !important: beats the per-field :focus { outline:none } rules */
 [data-theme="contrast"] .tag { border: 1px solid currentColor; }
-[data-theme="contrast"] .progress-bar { background: #CCCCCC; } /* the track was --border (black), hiding the dark fill */
+[data-theme="contrast"] .progress-bar, [data-theme="contrast"] .prog-bar, [data-theme="contrast"] .goal-track { background: #CCCCCC; } /* the track was --border (black), hiding the dark fill */
+/* faded text and icons fail 7:1 (done cards keep the strikethrough) */
 [data-theme="contrast"] .task-card.done, [data-theme="contrast"] .del, [data-theme="contrast"] .edit-btn, [data-theme="contrast"] .swap-btn,
 [data-theme="contrast"] .chip-role, [data-theme="contrast"] .chip-del, [data-theme="contrast"] .subtask-del,
 [data-theme="contrast"] .chip-pts, [data-theme="contrast"] .reward-limit, [data-theme="contrast"] .rot-label { opacity: 1 !important; }
 [data-theme="contrast"] .reward-status.approved { color: var(--accent); }
-[data-theme="contrast"] .day-chip input:focus-visible + span { outline: 3px solid #000 !important; outline-offset: 2px; } /* the input is visually hidden, so ring the visible span */ /* faded text and icons fail 7:1 (done cards keep the strikethrough) */
+[data-theme="contrast"] .day-chip input:focus-visible + span { outline: 3px solid #000 !important; outline-offset: 2px; } /* the input is visually hidden, so ring the visible span */
 
 /* THEME TOGGLE BUTTON */
 .theme-toggle { width: 36px; height: 36px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-size: 1.1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: background 0.15s; }
