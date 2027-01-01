@@ -52,7 +52,7 @@ src/
   pause.js         — holiday/pause mode
   fairness.js      — admin fairness report: points/completions per member, last 28 days (display only)
   datasize.js      — admin data size readout: bytes of /state (no PIN hashes), counts, rough monthly download (display only)
-  progress.js      — "My progress" modal: last 4 weeks of points/completions
+  progress.js      — "My progress" modal: last 4 weeks of points/completions + "Rewards you got" (approved redemptions, max 10)
   progresscal.js   — month calendar in My progress: days with a completion shaded, ‹ › previous months, tap shows count (history only, display only)
   printchart.js    — admin printable Mon–Sun weekly chart (browser print)
   pwa.js           — service worker registration
