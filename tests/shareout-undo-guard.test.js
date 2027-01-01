@@ -27,6 +27,8 @@ afterEach(() => vi.useRealTimers());
 
 async function shared() {
   openShareOut(admin); await confirmShareOut(admin);
+  // Firebase echoes the write back into state (the mock does not), so apply it the way the snapshot would.
+  for (const [path, v] of Object.entries(patchPaths.mock.calls[0][0])) state.tasks[path.split('/')[1]].person = v;
   patchPaths.mockClear();
   return pushUndo.mock.calls[0][0].undo;
 }
@@ -52,5 +54,11 @@ describe('Share out undo only reverts what it set (#506)', () => {
     state.tasks.t3.person = 'Zed';
     await expect(undo()).rejects.toThrow();
     expect(patchPaths).not.toHaveBeenCalled();
+  });
+  it('a chore deleted while the share-out write is in flight does not break the share-out or its undo', async () => {
+    patchPaths.mockImplementationOnce(async () => { delete state.tasks.t1; }); // snapshot echo removes it before the write resolves
+    openShareOut(admin);
+    await expect(confirmShareOut(admin)).resolves.toBe(true);
+    expect(pushUndo).toHaveBeenCalledTimes(1);
   });
 });

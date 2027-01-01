@@ -49,14 +49,13 @@ export async function confirmShareOut(isAdminFn) {
   todo.forEach(p => { set['tasks/' + p.id + '/person'] = p.member; });
   try {
     await patchPaths(set);
-    todo.forEach(p => { state.tasks[p.id].person = p.member; }); // the undo guard compares against this until the snapshot echoes back
     pushUndo({
       label: todo.length + (todo.length === 1 ? ' chore' : ' chores'), verb: 'Shared out',
       undo: async () => {
         // Only chores that still exist and still belong to who share out picked: a deleted one would be recreated as a ghost, a reassigned one wiped (#506).
         const back = {};
         todo.forEach(p => { if (state.tasks[p.id] && state.tasks[p.id].person === p.member) back['tasks/' + p.id + '/person'] = ''; });
-        if (!Object.keys(back).length) throw new Error('the chores have changed since');
+        if (!Object.keys(back).length) throw new Error('the chores have changed');
         await patchPaths(back);
       },
     });
