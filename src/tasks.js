@@ -326,10 +326,16 @@ function completionAward(m, pts, nowTs = Date.now()) {
 
 // Uncheck (#220): take back the badges this completion awarded (task.lastDoneBadges) whose check
 // now fails on `after` (the member once this completion is undone), filtered from the member's
-// live badges so ones added elsewhere meanwhile survive.
+// live badges so ones added elsewhere meanwhile survive. Also sweeps completion-count badges that
+// fail now (#507: ticks A and B both unticked, A's record was cleared first). Streak badges are earned
+// history, so only the tick's own record revokes them.
+const isCountBadge = b => b.check({ completedCount: 1e9 }) && !b.check({ streak: 1e9 });
 async function revokeBadges(name, awarded, after) {
   const have = asList(state.members[name]?.badges);
-  const ids = awarded.filter(id => have.includes(id) && !BADGES.find(b => b.id === id)?.check(after));
+  const ids = have.filter(id => {
+    const b = BADGES.find(x => x.id === id);
+    return b && !b.check(after) && (awarded.includes(id) || isCountBadge(b));
+  });
   if (!ids.length) return;
   try { await patchMember(name, { badges: have.filter(id => !ids.includes(id)) }); }
   catch (err) { showToast('Member update failed: ' + (err.code || err.message)); }
