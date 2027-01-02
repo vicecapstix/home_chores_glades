@@ -42,7 +42,7 @@ export function monthCalHTML(history, member, offset = 0, now = Date.now(), minO
     '<span class="pcal-title">' + esc(title) + '</span>' +
     '<button type="button" class="pcal-nav" aria-label="Next month"' + (offset >= 0 ? ' disabled' : '') + ' onclick="window.progCalNav(1)">›</button></div>' +
     '<div class="pcal-grid">' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(w => '<span class="pcal-dow" aria-hidden="true">' + w + '</span>').join('') + cells + '</div>' +
-    '<div class="pcal-note" id="pcal-note" role="status" aria-live="polite">' + esc(plural(total) + ' on ' + active + (active === 1 ? ' day' : ' days') + ' this month. Tap a day for its count.') + '</div></div>';
+    '<div class="pcal-note" id="pcal-note" role="status" aria-live="polite">' + esc(plural(total) + ' on ' + active + (active === 1 ? ' day' : ' days') + (offset === 0 ? ' this month' : ' in ' + title) + '. Tap a day for its count.') + '</div></div>';
 }
 
 let _member = '', _offset = 0;
